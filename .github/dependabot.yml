@@ -17,9 +17,16 @@ updates:
     cooldown:
       default-days: 5
     groups:
-      composer:
+      composer-minor-patch:
         patterns:
           - "*"
+        update-types:
+          - "minor"
+          - "patch"
+    ignore:
+      - dependency-name: "*"
+        update-types:
+          - "version-update:semver-major"
   - package-ecosystem: "npm"
     directory: "/"
     schedule:
@@ -27,6 +34,13 @@ updates:
     cooldown:
       default-days: 5
     groups:
-      npm:
+      npm-minor-patch:
         patterns:
           - "*"
+        update-types:
+          - "minor"
+          - "patch"
+    ignore:
+      - dependency-name: "*"
+        update-types:
+          - "version-update:semver-major"
