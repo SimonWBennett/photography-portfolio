@@ -40,6 +40,32 @@ export default function PhotoUpload({
     const [error, setError] = React.useState<string | null>(null);
     const [isDragging, setIsDragging] = React.useState(false);
 
+    const [previewUrl, setPreviewUrl] = React.useState<string | null>(null);
+    const previewUrlRef = React.useRef<string | null>(null);
+
+    React.useEffect(() => {
+        return () => {
+            if (previewUrlRef.current) {
+                URL.revokeObjectURL(previewUrlRef.current);
+            }
+        };
+    }, []);
+
+    // React.useEffect(() => {
+    //     if (!file) {
+    //         setPreviewUrl(null);
+    //
+    //         return;
+    //     }
+    //
+    //     const objectUrl = URL.createObjectURL(file);
+    //     setPreviewUrl(objectUrl);
+    //
+    //     return () => {
+    //         URL.revokeObjectURL(objectUrl);
+    //     };
+    // }, [file]);
+
     const resetInput = () => {
         if (inputRef.current) {
             inputRef.current.value = '';
@@ -47,10 +73,9 @@ export default function PhotoUpload({
     };
 
     const clearFile = () => {
-        setFile(null);
+        setSelectedFile(null);
         setError(null);
         resetInput();
-        onFileSelected?.(null);
     };
 
     const handleFiles = (files: FileList | null) => {
@@ -61,10 +86,9 @@ export default function PhotoUpload({
         const selectedFiles = Array.from(files);
 
         if (selectedFiles.length !== 1) {
-            setFile(null);
+            setSelectedFile(null);
             setError('Please select exactly one image.');
             resetInput();
-            onFileSelected?.(null);
 
             return;
         }
@@ -72,28 +96,25 @@ export default function PhotoUpload({
         const selectedFile = selectedFiles[0];
 
         if (!acceptedMimeTypes.has(selectedFile.type)) {
-            setFile(null);
+            setSelectedFile(null);
             setError('Please select a JPEG or PNG image.');
             resetInput();
-            onFileSelected?.(null);
 
             return;
         }
 
         if (selectedFile.size > maxSize) {
-            setFile(null);
+            setSelectedFile(null);
             setError(
                 `The selected image must be no larger than ${formatFileSize(maxSize)}.`,
             );
             resetInput();
-            onFileSelected?.(null);
 
             return;
         }
 
-        setFile(selectedFile);
+        setSelectedFile(selectedFile);
         setError(null);
-        onFileSelected?.(selectedFile);
     };
 
     const handleDragEnter = (event: React.DragEvent<HTMLLabelElement>) => {
@@ -138,6 +159,30 @@ export default function PhotoUpload({
         handleFiles(event.dataTransfer.files);
     };
 
+    const setSelectedFile = (selectedFile: File | null) => {
+        if (previewUrlRef.current) {
+            URL.revokeObjectURL(previewUrlRef.current);
+            previewUrlRef.current = null;
+        }
+
+        if (!selectedFile) {
+            setFile(null);
+            resetInput();
+            onFileSelected?.(null);
+            setPreviewUrl(null);
+
+            return;
+        }
+
+        const objectUrl = URL.createObjectURL(selectedFile);
+
+        previewUrlRef.current = objectUrl;
+
+        setFile(selectedFile);
+        setPreviewUrl(objectUrl);
+        onFileSelected?.(selectedFile);
+    };
+
     const describedBy =
         [ariaDescribedBy, error ? `${inputId}-error` : undefined]
             .filter(Boolean)
@@ -174,13 +219,12 @@ export default function PhotoUpload({
                     onChange={(event) => handleFiles(event.currentTarget.files)}
                 />
 
-                {file ? (
-                    <>
-                        <p className="font-medium">{file.name}</p>
-                        <p className="mt-1 text-sm text-muted-foreground">
-                            {formatFileSize(file.size)}
-                        </p>
-                    </>
+                {previewUrl ? (
+                    <img
+                        src={previewUrl}
+                        alt={file?.name ?? 'Selected photo'}
+                        className="max-w-full rounded-md object-contain"
+                    />
                 ) : (
                     <>
                         <p className="font-medium">
