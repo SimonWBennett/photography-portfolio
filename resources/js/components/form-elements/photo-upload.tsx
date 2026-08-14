@@ -51,21 +51,6 @@ export default function PhotoUpload({
         };
     }, []);
 
-    // React.useEffect(() => {
-    //     if (!file) {
-    //         setPreviewUrl(null);
-    //
-    //         return;
-    //     }
-    //
-    //     const objectUrl = URL.createObjectURL(file);
-    //     setPreviewUrl(objectUrl);
-    //
-    //     return () => {
-    //         URL.revokeObjectURL(objectUrl);
-    //     };
-    // }, [file]);
-
     const resetInput = () => {
         if (inputRef.current) {
             inputRef.current.value = '';
