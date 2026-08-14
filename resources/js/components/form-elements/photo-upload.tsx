@@ -6,10 +6,17 @@ import { cn } from '@/lib/utils';
 
 type PhotoUploadProps = Omit<
     React.ComponentProps<'input'>,
-    'accept' | 'multiple' | 'onChange' | 'type' | 'value'
+    'accept' | 'className' | 'multiple' | 'onChange' | 'type' | 'value'
 > & {
-    maxSize: number;
+    className?: string;
+    inputClassName?: string;
+    maxSizeBytes: number;
     onFileSelected?: (file: File | null) => void;
+};
+
+type PhotoSelection = {
+    file: File;
+    previewUrl: string;
 };
 
 const acceptedMimeTypes = new Set(['image/jpeg', 'image/png']);
@@ -26,7 +33,8 @@ export default function PhotoUpload({
     className,
     disabled = false,
     id,
-    maxSize,
+    inputClassName,
+    maxSizeBytes,
     onFileSelected,
     'aria-describedby': ariaDescribedBy,
     ...inputProps
@@ -36,11 +44,12 @@ export default function PhotoUpload({
     const inputRef = React.useRef<HTMLInputElement>(null);
     const dragDepth = React.useRef(0);
 
-    const [file, setFile] = React.useState<File | null>(null);
+    const [selection, setSelection] = React.useState<PhotoSelection | null>(
+        null,
+    );
     const [error, setError] = React.useState<string | null>(null);
     const [isDragging, setIsDragging] = React.useState(false);
 
-    const [previewUrl, setPreviewUrl] = React.useState<string | null>(null);
     const previewUrlRef = React.useRef<string | null>(null);
 
     React.useEffect(() => {
@@ -57,10 +66,31 @@ export default function PhotoUpload({
         }
     };
 
+    const updateSelection = (selectedFile: File | null) => {
+        if (previewUrlRef.current) {
+            URL.revokeObjectURL(previewUrlRef.current);
+            previewUrlRef.current = null;
+        }
+
+        if (!selectedFile) {
+            setSelection(null);
+            resetInput();
+            onFileSelected?.(null);
+
+            return;
+        }
+
+        const previewUrl = URL.createObjectURL(selectedFile);
+
+        previewUrlRef.current = previewUrl;
+
+        setSelection({ file: selectedFile, previewUrl });
+        onFileSelected?.(selectedFile);
+    };
+
     const clearFile = () => {
-        setSelectedFile(null);
+        updateSelection(null);
         setError(null);
-        resetInput();
     };
 
     const handleFiles = (files: FileList | null) => {
@@ -68,58 +98,54 @@ export default function PhotoUpload({
             return;
         }
 
-        const selectedFiles = Array.from(files);
-
-        if (selectedFiles.length !== 1) {
-            setSelectedFile(null);
+        if (files.length !== 1) {
             setError('Please select exactly one image.');
             resetInput();
 
             return;
         }
 
-        const selectedFile = selectedFiles[0];
+        const selectedFile = files[0];
 
         if (!acceptedMimeTypes.has(selectedFile.type)) {
-            setSelectedFile(null);
             setError('Please select a JPEG or PNG image.');
             resetInput();
 
             return;
         }
 
-        if (selectedFile.size > maxSize) {
-            setSelectedFile(null);
+        if (selectedFile.size > maxSizeBytes) {
             setError(
-                `The selected image must be no larger than ${formatFileSize(maxSize)}.`,
+                `The selected image must be no larger than ${formatFileSize(maxSizeBytes)}.`,
             );
             resetInput();
 
             return;
         }
 
-        setSelectedFile(selectedFile);
+        updateSelection(selectedFile);
         setError(null);
     };
 
-    const handleDragEnter = (event: React.DragEvent<HTMLLabelElement>) => {
-        event.preventDefault();
+    const isFileDrag = (event: React.DragEvent<HTMLLabelElement>) =>
+        event.dataTransfer.types.includes('Files');
 
-        if (disabled) {
+    const handleDragEnter = (event: React.DragEvent<HTMLLabelElement>) => {
+        if (!isFileDrag(event) || disabled) {
             return;
         }
 
+        event.preventDefault();
         dragDepth.current += 1;
         setIsDragging(true);
     };
 
     const handleDragLeave = (event: React.DragEvent<HTMLLabelElement>) => {
-        event.preventDefault();
-
-        if (disabled) {
+        if (disabled || dragDepth.current === 0) {
             return;
         }
 
+        event.preventDefault();
         dragDepth.current = Math.max(0, dragDepth.current - 1);
 
         if (dragDepth.current === 0) {
@@ -128,44 +154,24 @@ export default function PhotoUpload({
     };
 
     const handleDragOver = (event: React.DragEvent<HTMLLabelElement>) => {
-        event.preventDefault();
-
-        if (!disabled) {
-            event.dataTransfer.dropEffect = 'copy';
+        if (!isFileDrag(event) || disabled) {
+            return;
         }
+
+        event.preventDefault();
+        event.dataTransfer.dropEffect = 'copy';
     };
 
     const handleDrop = (event: React.DragEvent<HTMLLabelElement>) => {
-        event.preventDefault();
+        if (!isFileDrag(event) || disabled) {
+            return;
+        }
 
+        event.preventDefault();
         dragDepth.current = 0;
         setIsDragging(false);
 
         handleFiles(event.dataTransfer.files);
-    };
-
-    const setSelectedFile = (selectedFile: File | null) => {
-        if (previewUrlRef.current) {
-            URL.revokeObjectURL(previewUrlRef.current);
-            previewUrlRef.current = null;
-        }
-
-        if (!selectedFile) {
-            setFile(null);
-            resetInput();
-            onFileSelected?.(null);
-            setPreviewUrl(null);
-
-            return;
-        }
-
-        const objectUrl = URL.createObjectURL(selectedFile);
-
-        previewUrlRef.current = objectUrl;
-
-        setFile(selectedFile);
-        setPreviewUrl(objectUrl);
-        onFileSelected?.(selectedFile);
     };
 
     const describedBy =
@@ -174,7 +180,7 @@ export default function PhotoUpload({
             .join(' ') || undefined;
 
     return (
-        <div className="w-full">
+        <div className={cn('w-full', className)}>
             <label
                 htmlFor={inputId}
                 onDragEnter={handleDragEnter}
@@ -198,16 +204,16 @@ export default function PhotoUpload({
                     accept="image/jpeg,image/png"
                     multiple={false}
                     disabled={disabled}
-                    className={cn('sr-only', className)}
+                    className={cn('sr-only', inputClassName)}
                     aria-invalid={Boolean(error)}
                     aria-describedby={describedBy}
                     onChange={(event) => handleFiles(event.currentTarget.files)}
                 />
 
-                {previewUrl ? (
+                {selection ? (
                     <img
-                        src={previewUrl}
-                        alt={file?.name ?? 'Selected photo'}
+                        src={selection.previewUrl}
+                        alt="Preview of selected photo"
                         className="max-w-full rounded-md object-contain"
                     />
                 ) : (
@@ -222,7 +228,7 @@ export default function PhotoUpload({
                 )}
             </label>
 
-            {file && (
+            {selection && (
                 <Button
                     type="button"
                     variant="link"
