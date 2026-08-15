@@ -1,7 +1,10 @@
 export default function SiteHeader() {
     return (
         <header className="px-4 py-8">
-            <section className="mx-auto max-w-5xl flex flex-wrap items-center gap-x-8 gap-y-4" aria-label="logo">
+            <section
+                className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-8 gap-y-4"
+                aria-label="logo"
+            >
                 <a href="/" aria-label="Simon Bennett Home">
                     <img
                         src="/storage/logo.webp"
