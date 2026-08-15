@@ -1,1 +1,3 @@
-export default () => <h2>Home</h2>;
+export default function Home() {
+    return <div></div>;
+}
