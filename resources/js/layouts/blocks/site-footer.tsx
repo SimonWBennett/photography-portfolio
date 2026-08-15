@@ -1,7 +1,7 @@
 export default function SiteFooter() {
     return (
         <footer className="bg-charcoal px-4 py-8 text-center text-white-smoke">
-            <p className="mx-auto max-w-4xl">
+            <p className="mx-auto max-w-6xl">
                 <small>
                     &copy; 2026 Simon Bennett. All rights reserved. Unless
                     otherwise stated, the photographs, text, graphics, branding
