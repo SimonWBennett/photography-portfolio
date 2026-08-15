@@ -10,7 +10,7 @@ export default function SiteHeader() {
                     />
                 </a>
 
-                <nav aria-label="primary-navigation" className="ml-auto">
+                <nav aria-label="Main Menu" className="ml-auto">
                     <ul className="flex flex-wrap items-center justify-center gap-x-8 gap-y-2">
                         <li>
                             <a href="/">First Item</a>
