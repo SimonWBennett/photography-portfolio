@@ -41,7 +41,18 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 'user' => $request->user(),
             ],
-            'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
+            'site' => [
+                'logo' => [
+                    'imagePath' => '/storage/logo.webp',
+                    'altText' => 'Simon Bennett',
+                ],
+                'mainNavigation' => [
+                    ['id' => 'home', 'text' => 'Home', 'href' => '/'],
+                    ['id' => 'about', 'text' => 'About', 'href' => '#'],
+                    ['id' => 'gallery', 'text' => 'Gallery', 'href' => '#'],
+                    ['id' => 'contact', 'text' => 'Contact', 'href' => '#'],
+                ],
+            ],
         ];
     }
 }

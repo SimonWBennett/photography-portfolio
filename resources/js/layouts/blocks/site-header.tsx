@@ -1,29 +1,34 @@
-export default function SiteHeader() {
+import type { SiteLogo, MainMenuItem } from '@/types/site';
+
+type SiteHeaderProps = {
+    logo: SiteLogo;
+    mainMenu: MainMenuItem[];
+};
+
+export default function SiteHeader({ logo, mainMenu }: SiteHeaderProps) {
     return (
         <header className="px-4 py-8">
             <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-8 gap-y-4">
-                <a href="/" aria-label="Simon Bennett Home">
+                <a href="/" aria-label={`${logo.altText} Home`}>
                     <img
-                        src="/storage/logo.webp"
-                        alt="Simon Bennett"
+                        src={logo.imagePath}
+                        alt={logo.altText}
                         className="mx-auto block h-auto max-w-full"
                     />
                 </a>
 
                 <nav aria-label="Main Menu" className="ml-auto">
                     <ul className="flex flex-wrap items-center justify-center gap-x-8 gap-y-2">
-                        <li>
-                            <a href="/">First Item</a>
-                        </li>
-                        <li>
-                            <a href="#">Second Item</a>
-                        </li>
-                        <li>
-                            <a href="#">Third Item</a>
-                        </li>
-                        <li>
-                            <a href="#">Fourth Item</a>
-                        </li>
+                        {mainMenu.map((item) => (
+                            <li key={item.id}>
+                                <a
+                                    href={item.href}
+                                    className="text-sm font-medium"
+                                >
+                                    {item.text}
+                                </a>
+                            </li>
+                        ))}
                     </ul>
                 </nav>
             </div>
