@@ -51,8 +51,8 @@ class HandleInertiaRequests extends Middleware
                     ['id' => 'about', 'text' => 'About', 'href' => '/about'],
                     ['id' => 'gallery', 'text' => 'Gallery', 'href' => '/gallery'],
                     ['id' => 'contact', 'text' => 'Contact', 'href' => '/contact'],
-                ]
-            ]
+                ],
+            ],
         ];
     }
 }
