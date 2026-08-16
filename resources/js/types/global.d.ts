@@ -14,7 +14,6 @@ declare module '@inertiajs/core' {
             name: string;
             site: SiteConfig;
             auth: Auth;
-            sidebarOpen: boolean;
             [key: string]: unknown;
         };
     }

@@ -9,7 +9,7 @@ export default function SiteHeader({ logo, mainMenu }: SiteHeaderProps) {
     return (
         <header className="px-4 py-8">
             <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-8 gap-y-4">
-                <a href="/" aria-label="Simon Bennett Home">
+                <a href="/" aria-label={`logo.altText Home`}>
                     <img
                         src={logo.imagePath}
                         alt={logo.altText}

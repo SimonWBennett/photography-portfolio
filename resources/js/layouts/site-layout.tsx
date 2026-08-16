@@ -7,8 +7,6 @@ import SiteHeader from '@/layouts/blocks/site-header';
 export default function SiteLayout({ children }: PropsWithChildren) {
     const { site } = usePage().props;
 
-    console.log(site);
-
     return (
         <div className="flex min-h-svh flex-col">
             <SiteHeader logo={site.logo} mainMenu={site.mainNavigation} />
