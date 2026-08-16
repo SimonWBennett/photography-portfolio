@@ -48,9 +48,9 @@ class HandleInertiaRequests extends Middleware
                 ],
                 'mainNavigation' => [
                     ['id' => 'home', 'text' => 'Home', 'href' => '/'],
-                    ['id' => 'about', 'text' => 'About', 'href' => '/about'],
-                    ['id' => 'gallery', 'text' => 'Gallery', 'href' => '/gallery'],
-                    ['id' => 'contact', 'text' => 'Contact', 'href' => '/contact'],
+                    ['id' => 'about', 'text' => 'About', 'href' => '#'],
+                    ['id' => 'gallery', 'text' => 'Gallery', 'href' => '#'],
+                    ['id' => 'contact', 'text' => 'Contact', 'href' => '#'],
                 ],
             ],
         ];
