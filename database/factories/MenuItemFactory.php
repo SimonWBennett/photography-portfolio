@@ -38,7 +38,6 @@ class MenuItemFactory extends Factory
     public function footer(): static
     {
         return $this->state(fn (array $attributes) => [
-            'menu_name' => 'footer_menu',
             'location' => MenuLocation::Footer,
         ]);
     }

@@ -4,7 +4,10 @@ use App\Enums\MenuLocation;
 use App\Models\MenuItem;
 
 it('casts the location and active status', function () {
-    $menuItem = MenuItem::factory()->create();
+    $menuItem = MenuItem::factory()->create([
+        'location' => 'header',
+        'is_active' => '1',
+    ]);
 
     expect($menuItem->location)->toBe(MenuLocation::Header)
         ->and($menuItem->is_active)->toBeTrue();
