@@ -11,9 +11,13 @@ class GetMenu
         public string $menuName,
         public MenuLocation $location,
     ) {}
+
+    /**
+     * @return array<int, array{id: int, text: string, href: string}>
+     */
     public function get(): array
     {
-        $menuItems=  MenuItem::select('id', 'text', 'href')
+        $menuItems = MenuItem::select('id', 'text', 'href')
             ->forMenu($this->menuName, $this->location)
             ->get();
 
