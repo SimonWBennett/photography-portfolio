@@ -33,10 +33,7 @@ class MenuItem extends Model
     }
 
     /**
-     * @param Builder $query
-     * @param string $menuName
-     * @param MenuLocation $location
-     * @return void
+     * @param  Builder<MenuItem>  $query
      */
     #[Scope]
     protected function forMenu(
