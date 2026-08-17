@@ -9,6 +9,10 @@ use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
 {
+    public function __construct(
+        private readonly GetMenu $getMenu
+    ) {}
+
     /**
      * The root template that's loaded on the first page visit.
      *
@@ -48,7 +52,10 @@ class HandleInertiaRequests extends Middleware
                     'imagePath' => '/storage/logo.webp',
                     'altText' => 'Simon Bennett',
                 ],
-                'mainNavigation' => new GetMenu('main', MenuLocation::Header)->get(),
+                'mainNavigation' => $this->getMenu->handle(
+                    'main',
+                    MenuLocation::Header
+                ),
             ],
         ];
     }
