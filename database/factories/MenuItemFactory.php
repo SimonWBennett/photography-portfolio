@@ -22,7 +22,7 @@ class MenuItemFactory extends Factory
             'menu_name' => 'main',
             'location' => MenuLocation::Header,
             'text' => fake()->words(2, true),
-            'href' => '/' . fake()->slug(),
+            'href' => '/'.fake()->slug(),
             'is_active' => true,
             'position' => fake()->numberBetween(1, 100),
         ];

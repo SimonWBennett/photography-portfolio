@@ -39,7 +39,6 @@ it('returns active items for the requested menu in the right order', function ()
         'position' => 6,
     ]);
 
-
     $headerMenuItems = MenuItem::query()->forMenu('main', MenuLocation::Header)->get();
     $footerMenuItems = MenuItem::query()->forMenu('footer', MenuLocation::Footer)->get();
 

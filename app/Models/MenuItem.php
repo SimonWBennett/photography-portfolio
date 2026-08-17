@@ -37,7 +37,7 @@ class MenuItem extends Model
         Builder $query,
         string $menuName,
         MenuLocation $location,
-    ): void{
+    ): void {
         $query
             ->where('menu_name', $menuName)
             ->where('location', $location->value)
