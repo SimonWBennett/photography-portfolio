@@ -2,6 +2,8 @@
 
 namespace App\Http\Middleware;
 
+use App\Actions\General\GetMenu;
+use App\Enums\MenuLocation;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -46,12 +48,7 @@ class HandleInertiaRequests extends Middleware
                     'imagePath' => '/storage/logo.webp',
                     'altText' => 'Simon Bennett',
                 ],
-                'mainNavigation' => [
-                    ['id' => 'home', 'text' => 'Home', 'href' => '/'],
-                    ['id' => 'about', 'text' => 'About', 'href' => '#'],
-                    ['id' => 'gallery', 'text' => 'Gallery', 'href' => '#'],
-                    ['id' => 'contact', 'text' => 'Contact', 'href' => '#'],
-                ],
+                'mainNavigation' => new GetMenu('main', MenuLocation::Header)->get(),
             ],
         ];
     }
