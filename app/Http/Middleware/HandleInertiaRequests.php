@@ -48,10 +48,7 @@ class HandleInertiaRequests extends Middleware
                 'user' => $request->user(),
             ],
             'site' => [
-                'logo' => [
-                    'imagePath' => '/storage/logo.webp',
-                    'altText' => 'Simon Bennett',
-                ],
+                'logo' => config('site-settings.logo'),
                 'mainNavigation' => $this->getMenu->handle(
                     'main',
                     MenuLocation::Header
