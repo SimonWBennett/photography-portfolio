@@ -4,7 +4,7 @@ export type SiteLogo = {
 };
 
 export type MainMenuItem = {
-    id: number | string;
+    id: number;
     text: string;
     href: string;
 };

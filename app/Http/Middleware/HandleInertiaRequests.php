@@ -2,11 +2,17 @@
 
 namespace App\Http\Middleware;
 
+use App\Actions\General\GetMenu;
+use App\Enums\MenuLocation;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
 {
+    public function __construct(
+        private readonly GetMenu $getMenu
+    ) {}
+
     /**
      * The root template that's loaded on the first page visit.
      *
@@ -42,16 +48,11 @@ class HandleInertiaRequests extends Middleware
                 'user' => $request->user(),
             ],
             'site' => [
-                'logo' => [
-                    'imagePath' => '/storage/logo.webp',
-                    'altText' => 'Simon Bennett',
-                ],
-                'mainNavigation' => [
-                    ['id' => 'home', 'text' => 'Home', 'href' => '/'],
-                    ['id' => 'about', 'text' => 'About', 'href' => '#'],
-                    ['id' => 'gallery', 'text' => 'Gallery', 'href' => '#'],
-                    ['id' => 'contact', 'text' => 'Contact', 'href' => '#'],
-                ],
+                'logo' => config('site-settings.logo'),
+                'mainNavigation' => $this->getMenu->handle(
+                    'main',
+                    MenuLocation::Header
+                ),
             ],
         ];
     }
