@@ -11,7 +11,7 @@ export default function SiteLayout({ children }: PropsWithChildren) {
         <div className="flex min-h-svh flex-col">
             <SiteHeader logo={site.logo} mainMenu={site.mainNavigation} />
 
-            <main className="flex-1">{children}</main>
+            <main className="flex-1 mx-auto max-w-5xl">{children}</main>
 
             <SiteFooter />
         </div>
