@@ -2,12 +2,10 @@
 
 use Illuminate\Support\Facades\Route;
 
-Route::inertia('/', 'admin/home')->name('home');
-
-Route::get('/', fn () => 'Dashboard')
-    ->name('dashboard')
+Route::inertia('/', 'admin/home')
+    ->name('home')
     ->setMetadata([
-        'key' => 'dashboard',
+        'key' => 'home',
         'label' => 'Dashboard',
         'parent' => null,
         'order' => 10,
