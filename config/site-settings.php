@@ -9,4 +9,8 @@ return [
 
     // Image storage path
     'imageStoragePath' => '/storage/public/images/',
+
+    // the cache key used for the admin navigation.
+    // app:build-admin-menu uses this to cache the admin navigation.
+    'adminMenuCacheKey' => 'admin-navigation',
 ];
