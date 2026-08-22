@@ -7,13 +7,11 @@ use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Routing\Router;
 use Illuminate\Support\Facades\Cache;
-use JetBrains\PhpStorm\NoReturn;
 
 #[Signature('app:build-admin-menu')]
 #[Description('Byuilds the admin menu structure from the routes')]
 class BuildAdminMenu extends Command
 {
-    #[NoReturn]
     public function handle(Router $router): void
     {
         // get and parse all of our admin routes for the menu

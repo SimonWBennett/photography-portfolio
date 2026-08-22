@@ -33,7 +33,7 @@ Route::get('photos/upload', fn () => 'Upload photos')
 
 Route::get('settings', fn () => 'Settings')
     ->name('settings')
-    ->setMetadata( [
+    ->setMetadata([
         'key' => 'settings',
         'label' => 'Settings',
         'parent' => null,
