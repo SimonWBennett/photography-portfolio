@@ -9,7 +9,7 @@ use Illuminate\Routing\Router;
 use Illuminate\Support\Facades\Cache;
 
 #[Signature('app:build-admin-menu')]
-#[Description('Byuilds the admin menu structure from the routes')]
+#[Description('Builds the admin menu structure from the routes')]
 class BuildAdminMenu extends Command
 {
     public function handle(Router $router): void
