@@ -22,7 +22,10 @@ export default function SiteHeader({ logo, mainMenu }: SiteHeaderProps) {
                     <ul className="flex flex-wrap items-center justify-center gap-x-8 gap-y-2">
                         {mainMenu.map((item) => (
                             <li key={item.id}>
-                                <Link href={item.href} className="text-sm font-medium">
+                                <Link
+                                    href={item.href}
+                                    className="text-sm font-medium"
+                                >
                                     {item.text}
                                 </Link>
                             </li>

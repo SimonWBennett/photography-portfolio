@@ -10,7 +10,6 @@ import { Label } from '@/components/ui/label';
 import { edit } from '@/routes/admin/profile';
 import { send } from '@/routes/verification';
 import type { Auth } from '@/types';
-
 type PageProps = {
     auth: Auth;
 };
