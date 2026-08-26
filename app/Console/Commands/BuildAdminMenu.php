@@ -49,6 +49,8 @@ class BuildAdminMenu extends Command
                 'children' => $childItems->where('parent', $route['key'])->values(),
             ]);
 
+        dump($collatedMenuItems->toPrettyJson());
+
         $cacheKey = config('site-settings.adminMenuCacheKey');
         Cache::forget($cacheKey);
         Cache::forever($cacheKey, $collatedMenuItems);

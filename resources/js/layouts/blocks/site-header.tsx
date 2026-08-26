@@ -1,3 +1,4 @@
+import { Link } from '@inertiajs/react';
 import type { SiteLogo, MainMenuItem } from '@/types/site';
 
 type SiteHeaderProps = {
@@ -9,24 +10,21 @@ export default function SiteHeader({ logo, mainMenu }: SiteHeaderProps) {
     return (
         <header className="px-4 py-8">
             <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-8 gap-y-4">
-                <a href="/" aria-label={`${logo.altText} Home`}>
+                <Link href="/" aria-label={`${logo.altText} Home`}>
                     <img
                         src={logo.imagePath}
                         alt={logo.altText}
                         className="mx-auto block h-auto max-w-full"
                     />
-                </a>
+                </Link>
 
                 <nav aria-label="Main Menu" className="ml-auto">
                     <ul className="flex flex-wrap items-center justify-center gap-x-8 gap-y-2">
                         {mainMenu.map((item) => (
                             <li key={item.id}>
-                                <a
-                                    href={item.href}
-                                    className="text-sm font-medium"
-                                >
+                                <Link href={item.href} className="text-sm font-medium">
                                     {item.text}
-                                </a>
+                                </Link>
                             </li>
                         ))}
                     </ul>
