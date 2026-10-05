@@ -12,3 +12,12 @@ export type NavItem = {
     icon?: LucideIcon | null;
     isActive?: boolean;
 };
+
+export type AdminMenuItem = {
+    key: string;
+    text: string;
+    parent: string;
+    order: number;
+    href: string;
+    children?: AdminMenuItem[];
+};

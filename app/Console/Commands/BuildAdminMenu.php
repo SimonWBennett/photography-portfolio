@@ -46,8 +46,10 @@ class BuildAdminMenu extends Command
             ->filter(fn ($route) => $route['parent'] === 'top-level')
             ->map(fn ($route) => [
                 ...$route,
-                'children' => $childItems->where('parent', $route['key'])->values(),
-            ]);
+                'children' => $childItems->where('parent', $route['key'])->values()->all(),
+            ])
+            ->values()
+            ->all();
 
         $cacheKey = config('site-settings.adminMenuCacheKey');
         Cache::forget($cacheKey);

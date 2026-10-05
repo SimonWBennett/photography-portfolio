@@ -1,4 +1,5 @@
 import type { Auth } from '@/types/auth';
+import type { AdminMenuItem } from '@/types/navigation';
 import type { SiteConfig } from '@/types/site';
 
 declare module 'react' {
@@ -14,6 +15,7 @@ declare module '@inertiajs/core' {
             name: string;
             site: SiteConfig;
             auth: Auth;
+            adminMenu?: AdminMenuItem[];
             [key: string]: unknown;
         };
     }
