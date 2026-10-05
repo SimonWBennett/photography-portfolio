@@ -11,7 +11,7 @@ Route::inertia('/', 'admin/home')
         'order' => 10,
     ]);
 
- Route::get('photos', fn () => 'Photos')
+Route::get('photos', fn () => 'Photos')
     ->name('photos.index')
     ->setMetadata([
         'key' => 'photos',
@@ -20,7 +20,7 @@ Route::inertia('/', 'admin/home')
         'order' => 20,
     ]);
 
- Route::get('photos/upload', fn () => 'Upload photos')
+Route::get('photos/upload', fn () => 'Upload photos')
     ->name('photos.upload')
     ->setMetadata([
         'key' => 'photos.upload',
