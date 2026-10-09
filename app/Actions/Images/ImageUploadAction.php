@@ -4,6 +4,7 @@ namespace App\Actions\Images;
 
 use App\Models\Image;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use RuntimeException;
 
@@ -51,15 +52,21 @@ final class ImageUploadAction
             throw new RuntimeException('Failed to stage image file');
         }
 
-        if (is_file($imagePath) === false || is_readable($imagePath) === false) {
+        $absolutePath = Storage::disk('local')->path($imagePath);
+
+        if (is_file($absolutePath) === false || is_readable($absolutePath) === false) {
             throw new RuntimeException('The original image is not readable.');
         }
 
         // extract image exif data
-        $exifData = $this->extractExifData($imagePath);
+        $exifData = $this->extractExifData($absolutePath);
 
         // create the database record
         $image = $this->createDatabaseRecord($this->imageFile, $exifData);
+
+        $image->addMedia($absolutePath)
+            ->usingFileName($image->filename)
+            ->toMediaCollection('images', 'public');
 
         return [
             'stagedPath' => $imagePath,

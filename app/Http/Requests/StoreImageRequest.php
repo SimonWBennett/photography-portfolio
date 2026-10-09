@@ -12,7 +12,7 @@ class StoreImageRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return false;
+        return true;
     }
 
     /**
@@ -23,7 +23,10 @@ class StoreImageRequest extends FormRequest
     public function rules(): array
     {
         return [
-            //
+            'image' => ['required', 'image', 'mimes:jpg,jpeg,png', 'max:10240'],
+            'title' => ['required', 'string', 'max:255'],
+            'alt_text' => ['nullable', 'string'],
+            'caption' => ['nullable', 'string'],
         ];
     }
 }
