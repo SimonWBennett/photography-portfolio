@@ -80,6 +80,8 @@ it('serves the thumbnail webp URL only once that conversion is generated', funct
     $this->actingAs(User::factory()->create())->get(route('admin.photos.index'))
         ->assertInertia(fn (Assert $page) => $page->component('admin/photos/index')
             ->where('images.0.thumbnail', null)
+            ->where('images.0.url', $this->media->getFullUrl())
+            ->where('images.0.alt_text', null)
             ->where('images.0.status', 'staged'));
 
     $this->media->markAsConversionGenerated('thumbnail');
@@ -88,6 +90,7 @@ it('serves the thumbnail webp URL only once that conversion is generated', funct
     $this->get(route('admin.photos.index'))
         ->assertInertia(fn (Assert $page) => $page->component('admin/photos/index')
             ->where('images.0.thumbnail', $this->media->getFullUrl('thumbnail'))
+            ->where('images.0.url', $this->media->getFullUrl())
             ->where('images.0.status', 'complete'));
 });
 

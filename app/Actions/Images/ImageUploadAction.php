@@ -2,6 +2,7 @@
 
 namespace App\Actions\Images;
 
+use App\Enums\ImageStatus;
 use App\Models\Image;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -36,7 +37,7 @@ final class ImageUploadAction
      *
      * @throws RuntimeException
      */
-    public function stageImageFile(): array
+    public function stageImageFile(?Image $image = null): array
     {
         if ($this->imageFile->isValid() === false) {
             throw new RuntimeException('Invalid image file');
@@ -61,8 +62,18 @@ final class ImageUploadAction
         // extract image exif data
         $exifData = $this->extractExifData($absolutePath);
 
-        // create the database record
-        $image = $this->createDatabaseRecord($this->imageFile, $exifData);
+        if ($image) {
+            $image->update([
+                'filename' => sprintf('%s.%s', Str::ulid(), $this->imageFile->extension()),
+                'title' => $this->title,
+                'alt_text' => $this->altText,
+                'caption' => $this->caption,
+                'exif_data' => $exifData,
+                'status' => ImageStatus::STAGED,
+            ]);
+        } else {
+            $image = $this->createDatabaseRecord($this->imageFile, $exifData);
+        }
 
         $image->addMedia($absolutePath)
             ->usingFileName($image->filename)
@@ -85,12 +96,12 @@ final class ImageUploadAction
 
         $mimeType = mime_content_type($filePath);
 
-        if (in_array($mimeType, ['image/jpeg', 'image/jpg', 'image/png'], true) === false) {
+        if (in_array($mimeType, ['image/jpeg', 'image/jpg'], true) === false) {
             return null;
         }
 
         // Missing or malformed EXIF can emit warnings; metadata is optional.
-        $exif = exif_read_data($filePath, null, true, false);
+        $exif = @exif_read_data($filePath, null, true, false);
 
         if ($exif === false) {
             return [];

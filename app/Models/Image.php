@@ -43,7 +43,7 @@ class Image extends Model implements HasMedia
         $this->addMediaCollection('images')
             ->acceptsMimeTypes([
                 'image/jpeg',
-                'image/png',
+                'image/jpg',
             ])
             ->singleFile();
     }

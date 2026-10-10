@@ -11,6 +11,8 @@ type PhotoUploadProps = Omit<
     className?: string;
     inputClassName?: string;
     maxSizeBytes: number;
+    initialPreviewUrl?: string | null;
+    allowRemove?: boolean;
     onFileSelected?: (file: File | null) => void;
 };
 
@@ -19,7 +21,7 @@ type PhotoSelection = {
     previewUrl: string;
 };
 
-const acceptedMimeTypes = new Set(['image/jpeg', 'image/png']);
+const acceptedMimeTypes = new Set(['image/jpeg', 'image/jpg']);
 
 function formatFileSize(bytes: number): string {
     if (bytes < 1024 * 1024) {
@@ -30,10 +32,12 @@ function formatFileSize(bytes: number): string {
 }
 
 export default function PhotoUpload({
+    allowRemove = true,
     className,
     disabled = false,
     id,
     inputClassName,
+    initialPreviewUrl,
     maxSizeBytes,
     onFileSelected,
     'aria-describedby': ariaDescribedBy,
@@ -108,7 +112,7 @@ export default function PhotoUpload({
         const selectedFile = files[0];
 
         if (!acceptedMimeTypes.has(selectedFile.type)) {
-            setError('Please select a JPEG or PNG image.');
+            setError('Please select a JPEG image.');
             resetInput();
 
             return;
@@ -201,7 +205,7 @@ export default function PhotoUpload({
                     ref={inputRef}
                     id={inputId}
                     type="file"
-                    accept="image/jpeg,image/png"
+                    accept="image/jpeg,image/jpg"
                     multiple={false}
                     disabled={disabled}
                     className={cn('sr-only', inputClassName)}
@@ -210,17 +214,15 @@ export default function PhotoUpload({
                     onChange={(event) => handleFiles(event.currentTarget.files)}
                 />
 
-                {selection ? (
+                {selection || initialPreviewUrl ? (
                     <img
-                        src={selection.previewUrl}
-                        alt="Preview of selected photo"
-                        className="max-w-full rounded-md object-contain"
+                        src={selection?.previewUrl ?? initialPreviewUrl!}
+                        alt="Photo preview"
+                        className="max-h-[50vh] max-w-full rounded-md object-contain"
                     />
                 ) : (
                     <>
-                        <p className="font-medium">
-                            Drop a JPEG or PNG image here
-                        </p>
+                        <p className="font-medium">Drop a JPEG image here</p>
                         <p className="mt-1 text-sm text-muted-foreground">
                             or click to browse
                         </p>
@@ -228,12 +230,12 @@ export default function PhotoUpload({
                 )}
             </label>
 
-            {selection && (
+            {selection && allowRemove && (
                 <Button
                     type="button"
                     variant="link"
                     size="sm"
-                    className="mt-2 px-0"
+                    className="mt-2 cursor-pointer px-0"
                     onClick={clearFile}
                     disabled={disabled}
                 >
