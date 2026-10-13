@@ -2,7 +2,10 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Actions\Images\DeleteImagesAction;
+use App\Actions\Images\GetImagesAction;
 use App\Actions\Images\ImageUploadAction;
+use App\Actions\Images\UpdateImageAction;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreImageRequest;
 use App\Http\Requests\UpdateImageRequest;
@@ -14,27 +17,9 @@ use Inertia\Response;
 
 class ImageController extends Controller
 {
-    public function index(): Response
+    public function index(GetImagesAction $getImagesAction): Response
     {
-        $images = Image::query()
-            ->with('media')
-            ->get()
-            ->map(function (Image $image): array {
-                $media = $image->getFirstMedia('images');
-                $thumbnail = $media?->hasGeneratedConversion('thumbnail')
-                    ? $media->getFullUrl('thumbnail')
-                    : null;
-
-                return [
-                    'id' => $image->id,
-                    'title' => $image->title,
-                    'status' => $image->status->value,
-                    'thumbnail' => $thumbnail,
-                    'url' => $media?->getFullUrl(),
-                    'alt_text' => $image->alt_text,
-                    'caption' => $image->caption,
-                ];
-            });
+        $images = $getImagesAction::getAllImages();
 
         return Inertia::render('admin/photos/index', [
             'images' => $images,
@@ -46,39 +31,33 @@ class ImageController extends Controller
         return Inertia::render('admin/photos/upload');
     }
 
-    public function edit(Image $image): Response
+    public function edit(Image $image, GetImagesAction $getImagesAction): Response
     {
-        return Inertia::render('admin/photos/upload', [
-            'image' => [
-                'id' => $image->id,
-                'title' => $image->title,
-                'alt_text' => $image->alt_text,
-                'caption' => $image->caption,
-                'url' => $image->getFirstMedia('images')?->getFullUrl(),
-            ],
+        return Inertia::render('admin/photos/edit', [
+            'image' => $getImagesAction::getImageForEdit($image),
         ]);
     }
 
-    public function delete(Image $image): RedirectResponse
+    public function delete(Image $image, DeleteImagesAction $deleteImagesAction): RedirectResponse
     {
-        $image->delete();
+        $deleteImagesAction::deleteImage($image);
 
         return to_route('admin.photos.index');
     }
 
-    public function deleteSelected(Request $request): RedirectResponse
+    public function deleteSelected(Request $request, DeleteImagesAction $deleteImagesAction): RedirectResponse
     {
         $validated = $request->validate([
             'ids' => ['required', 'array', 'min:1'],
             'ids.*' => ['required', 'integer', 'distinct', 'exists:images,id'],
         ]);
 
-        Image::query()->whereIn('id', $validated['ids'])->delete();
+        $deleteImagesAction::deleteSelectedImages($validated['ids']);
 
         return to_route('admin.photos.index');
     }
 
-    public function update(UpdateImageRequest $request, Image $image): RedirectResponse
+    public function update(UpdateImageRequest $request, Image $image, UpdateImageAction $updateImageAction): RedirectResponse
     {
         $validated = $request->validated();
 
@@ -90,11 +69,12 @@ class ImageController extends Controller
                 caption: $validated['caption'] ?? null,
             )->stageImageFile($image);
         } else {
-            $image->update([
-                'title' => $validated['title'],
-                'alt_text' => $validated['alt_text'] ?? null,
-                'caption' => $validated['caption'] ?? null,
-            ]);
+            $updateImageAction::updateMetadata(
+                image: $image,
+                title: $validated['title'],
+                altText: $validated['alt_text'] ?? null,
+                caption: $validated['caption'] ?? null,
+            );
         }
 
         return to_route('admin.photos.index');

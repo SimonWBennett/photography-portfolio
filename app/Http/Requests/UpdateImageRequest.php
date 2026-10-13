@@ -8,7 +8,7 @@ class UpdateImageRequest extends StoreImageRequest
     {
         return [
             ...parent::rules(),
-            'image' => ['nullable', 'image', 'mimes:jpg,jpeg', 'max:10240'],
+            'image' => ['nullable', 'image', 'mimes:jpg,jpeg', 'max:25600'],
         ];
     }
 }

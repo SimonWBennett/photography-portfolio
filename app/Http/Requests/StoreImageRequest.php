@@ -23,7 +23,7 @@ class StoreImageRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'image' => ['required', 'image', 'mimes:jpg,jpeg', 'max:10240'],
+            'image' => ['required', 'image', 'mimes:jpg,jpeg', 'max:25600'],
             'title' => ['required', 'string', 'max:255'],
             'alt_text' => ['nullable', 'string'],
             'caption' => ['nullable', 'string'],

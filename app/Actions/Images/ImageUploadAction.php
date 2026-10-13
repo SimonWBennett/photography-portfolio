@@ -5,6 +5,7 @@ namespace App\Actions\Images;
 use App\Enums\ImageStatus;
 use App\Models\Image;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use RuntimeException;
@@ -86,7 +87,7 @@ final class ImageUploadAction
     }
 
     /**
-     * @return array<string, int|float|string>|null
+     * @return array<string, mixed>|null
      */
     private function extractExifData(string $filePath): ?array
     {
@@ -107,34 +108,22 @@ final class ImageUploadAction
             return [];
         }
 
-        $fields = [
-            'camera_make' => ['IFD0', 'Make'],
-            'camera_model' => ['IFD0', 'Model'],
-            'lens_model' => ['EXIF', 'LensModel'],
-            'exposure_time' => ['EXIF', 'ExposureTime'],
-            'f_number' => ['EXIF', 'FNumber'],
-            'iso' => ['EXIF', 'ISOSpeedRatings'],
-            'focal_length' => ['EXIF', 'FocalLength'],
-            'taken_at' => ['EXIF', 'DateTimeOriginal'],
-            'orientation' => ['IFD0', 'Orientation'],
-        ];
+        $data = Arr::only(Arr::dot($exif), [
+            'IFD0.Make',
+            'IFD0.Model',
+            'EXIF.UndefinedTag:0xA434',
+            'EXIF.FNumber',
+            'EXIF.FocalLength',
+            'EXIF.ExposureTime',
+            'EXIF.ISOSpeedRatings',
+            'EXIF.DateTimeOriginal',
+        ]);
 
-        $data = [];
-
-        foreach ($fields as $name => [$section, $tag]) {
-            $value = $exif[$section][$tag] ?? null;
-
-            if (is_string($value)) {
-                $value = trim($value);
-
-                // Only retain strings that can be safely encoded as JSON.
-                if ($value === '' || preg_match('//u', $value) !== 1) {
-                    continue;
-                }
-            }
-
-            if (is_string($value) || is_int($value) || is_float($value)) {
-                $data[$name] = $value;
+        foreach ($data as $name => $value) {
+            // Preserve binary metadata rather than dropping it or corrupting JSON.
+            if (is_string($value) && (preg_match('//u', $value) !== 1
+                || preg_match('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', $value) === 1)) {
+                $data[$name] = 'base64:'.base64_encode($value);
             }
         }
 
@@ -142,7 +131,7 @@ final class ImageUploadAction
     }
 
     /**
-     * @param  array<string, int|float|string>|null  $exifData
+     * @param  array<string, mixed>|null  $exifData
      */
     private function createDatabaseRecord(
         UploadedFile $imageFile,
