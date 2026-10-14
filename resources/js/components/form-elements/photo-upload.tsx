@@ -192,7 +192,7 @@ export default function PhotoUpload({
                 onDragOver={handleDragOver}
                 onDrop={handleDrop}
                 className={cn(
-                    'flex min-h-48 w-full cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed p-6 text-center transition-colors',
+                    'relative flex min-h-48 w-full cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed p-6 text-center transition-colors',
                     'border-muted-foreground/25 hover:border-muted-foreground/50',
                     isDragging && 'border-primary bg-primary/10',
                     error && 'border-destructive',
@@ -208,7 +208,10 @@ export default function PhotoUpload({
                     accept="image/jpeg,image/jpg"
                     multiple={false}
                     disabled={disabled}
-                    className={cn('sr-only', inputClassName)}
+                    className={cn(
+                        'sr-only h-px w-px border-0 p-0',
+                        inputClassName,
+                    )}
                     aria-invalid={Boolean(error)}
                     aria-describedby={describedBy}
                     onChange={(event) => handleFiles(event.currentTarget.files)}

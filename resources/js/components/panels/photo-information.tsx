@@ -107,13 +107,18 @@ export default function PhotoInformation({
         });
 
     return (
-        <Card className={cn('min-w-0', className)}>
+        <Card
+            className={cn(
+                'min-w-0 gap-3 border-0 bg-transparent shadow-none',
+                className,
+            )}
+        >
             <CardHeader>
-                <CardTitle>Photo Information</CardTitle>
+                <CardTitle className="text-sm">Photo Information</CardTitle>
             </CardHeader>
             <CardContent>
                 {exifEntries.length > 0 ? (
-                    <dl className="grid gap-4">
+                    <dl className="grid grid-cols-4 gap-4">
                         {exifEntries.map(([field, value]) => (
                             <div key={field} className="min-w-0">
                                 <dt className="text-sm font-medium text-muted-foreground">

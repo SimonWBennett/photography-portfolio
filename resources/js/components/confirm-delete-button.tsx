@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 import {
     Dialog,
     DialogClose,
@@ -18,6 +19,7 @@ type ConfirmDeleteButtonProps = {
     onConfirm: () => void;
     disabled?: boolean;
     size?: 'default' | 'sm';
+    variant?: 'destructive' | 'outline';
 };
 
 export default function ConfirmDeleteButton({
@@ -27,6 +29,7 @@ export default function ConfirmDeleteButton({
     onConfirm,
     disabled = false,
     size = 'default',
+    variant = 'destructive',
 }: ConfirmDeleteButtonProps) {
     const [open, setOpen] = useState(false);
     const cancelButton = useRef<HTMLButtonElement>(null);
@@ -36,10 +39,14 @@ export default function ConfirmDeleteButton({
             <DialogTrigger asChild>
                 <Button
                     type="button"
-                    variant="destructive"
+                    variant={variant}
                     size={size}
                     disabled={disabled}
-                    className="cursor-pointer transition-[color,box-shadow] hover:shadow-md"
+                    className={cn(
+                        'cursor-pointer transition-[color,box-shadow] hover:shadow-md disabled:bg-zinc-200 disabled:text-zinc-600 disabled:opacity-100 disabled:shadow-none',
+                        variant === 'outline' &&
+                            'border-red-600 bg-background text-red-600 hover:bg-background hover:text-red-700 disabled:border-zinc-200',
+                    )}
                 >
                     {label}
                 </Button>
@@ -71,7 +78,7 @@ export default function ConfirmDeleteButton({
                         type="button"
                         variant="destructive"
                         disabled={disabled}
-                        className="cursor-pointer transition-[color,box-shadow] hover:shadow-md"
+                        className="cursor-pointer transition-[color,box-shadow] hover:shadow-md disabled:bg-zinc-200 disabled:text-zinc-600 disabled:opacity-100 disabled:shadow-none"
                         onClick={() => {
                             setOpen(false);
                             onConfirm();

@@ -27,9 +27,16 @@ function refreshImages() {
 }
 
 export default function Index({ images }: { images: Image[] }) {
+    const [page, setPage] = useState(1);
+    const totalPages = Math.max(1, Math.ceil(images.length / 6));
+    const currentPage = Math.min(page, totalPages);
+    const visibleImages = images.slice((currentPage - 1) * 6, currentPage * 6);
     const [previewPhotoId, setPreviewPhotoId] = useState<number | null>(null);
     const previewPhoto = images.find((image) => image.id === previewPhotoId);
     const [selectedPhotoIds, setSelectedPhotoIds] = useState<number[]>([]);
+    const selectedVisibleCount = visibleImages.filter((image) =>
+        selectedPhotoIds.includes(image.id),
+    ).length;
     const [isDeletingSelected, setIsDeletingSelected] = useState(false);
     const selectedImages = images.filter((image) =>
         selectedPhotoIds.includes(image.id),
@@ -70,6 +77,30 @@ export default function Index({ images }: { images: Image[] }) {
         };
     }, [channel]);
 
+    if (images.length === 0) {
+        return (
+            <div className="flex min-h-[calc(100svh-4rem)] flex-col p-6">
+                <Head title="Photos" />
+                <h1 className="text-2xl font-semibold">Photos</h1>
+                <div className="flex flex-1 flex-col items-center justify-center gap-4 py-12 text-center">
+                    <h2 className="text-2xl font-semibold">No photos yet</h2>
+                    <p className="max-w-md text-muted-foreground">
+                        Upload your first photo to start building your
+                        portfolio. Your photos will appear here, ready to
+                        preview and manage.
+                    </p>
+                    <Button
+                        asChild
+                        size="lg"
+                        className="cursor-pointer transition-[color,box-shadow] hover:shadow-md"
+                    >
+                        <Link href={upload()}>Add your first photo</Link>
+                    </Button>
+                </div>
+            </div>
+        );
+    }
+
     return (
         <div className="p-6">
             <Head title="Photos" />
@@ -98,7 +129,39 @@ export default function Index({ images }: { images: Image[] }) {
                 <thead>
                     <tr className="border-b">
                         <th scope="col" className="w-12 p-3">
-                            <span className="sr-only">Select photos</span>
+                            <Checkbox
+                                aria-label="Select all photos on this page"
+                                disabled={isDeletingSelected}
+                                checked={
+                                    selectedVisibleCount ===
+                                    visibleImages.length
+                                        ? true
+                                        : selectedVisibleCount > 0
+                                          ? 'indeterminate'
+                                          : false
+                                }
+                                onCheckedChange={(checked) => {
+                                    setSelectedPhotoIds((selected) =>
+                                        checked === true
+                                            ? [
+                                                  ...new Set([
+                                                      ...selected,
+                                                      ...visibleImages.map(
+                                                          (image) => image.id,
+                                                      ),
+                                                  ]),
+                                              ]
+                                            : selected.filter(
+                                                  (id) =>
+                                                      !visibleImages.some(
+                                                          (image) =>
+                                                              image.id === id,
+                                                      ),
+                                              ),
+                                    );
+                                }}
+                                className="cursor-pointer border-zinc-600"
+                            />
                         </th>
                         <th scope="col" className="p-3">
                             Photo
@@ -115,7 +178,7 @@ export default function Index({ images }: { images: Image[] }) {
                     </tr>
                 </thead>
                 <tbody>
-                    {images.map((image) => (
+                    {visibleImages.map((image) => (
                         <tr key={image.id} className="border-b">
                             <td className="p-3">
                                 <Checkbox
@@ -133,7 +196,7 @@ export default function Index({ images }: { images: Image[] }) {
                                                   ),
                                         );
                                     }}
-                                    className="cursor-pointer"
+                                    className="cursor-pointer border-zinc-600"
                                 />
                             </td>
                             <td className="w-40 p-3">
@@ -163,10 +226,9 @@ export default function Index({ images }: { images: Image[] }) {
                             <td className="p-3">{image.title}</td>
                             <td className="p-3 capitalize">{image.status}</td>
                             <td className="p-3">
-                                <div className="flex gap-2">
+                                <div className="grid w-fit grid-cols-[1.5fr_1fr] gap-2">
                                     <Button
                                         asChild
-                                        variant="outline"
                                         size="sm"
                                         className="cursor-pointer transition-[color,box-shadow] hover:shadow-md"
                                     >
@@ -174,6 +236,7 @@ export default function Index({ images }: { images: Image[] }) {
                                     </Button>
                                     <ConfirmDeleteButton
                                         label="Delete"
+                                        variant="outline"
                                         title="Delete photo?"
                                         description={`You are about to delete “${image.title}”.`}
                                         size="sm"
@@ -188,15 +251,41 @@ export default function Index({ images }: { images: Image[] }) {
                             </td>
                         </tr>
                     ))}
-                    {images.length === 0 && (
-                        <tr>
-                            <td colSpan={5} className="p-3">
-                                No photos found.
-                            </td>
-                        </tr>
-                    )}
                 </tbody>
             </table>
+            {totalPages > 1 && (
+                <nav
+                    aria-label="Photo pagination"
+                    className="mt-6 flex flex-wrap items-center justify-between gap-4"
+                >
+                    <p className="text-sm text-muted-foreground">
+                        Showing {(currentPage - 1) * 6 + 1}–
+                        {Math.min(currentPage * 6, images.length)} of{' '}
+                        {images.length} photos
+                    </p>
+                    <div className="flex items-center gap-3">
+                        <Button
+                            variant="outline"
+                            disabled={currentPage === 1 || isDeletingSelected}
+                            onClick={() => setPage(currentPage - 1)}
+                        >
+                            Previous
+                        </Button>
+                        <span className="text-sm">
+                            Page {currentPage} of {totalPages}
+                        </span>
+                        <Button
+                            variant="outline"
+                            disabled={
+                                currentPage === totalPages || isDeletingSelected
+                            }
+                            onClick={() => setPage(currentPage + 1)}
+                        >
+                            Next
+                        </Button>
+                    </div>
+                </nav>
+            )}
             <Dialog
                 open={Boolean(previewPhoto?.url)}
                 onOpenChange={(open) => {
