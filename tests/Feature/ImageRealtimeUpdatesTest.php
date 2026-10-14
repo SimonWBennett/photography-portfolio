@@ -5,13 +5,19 @@ use App\Events\ImageStatusUpdated;
 use App\Jobs\PerformImageConversionsJob;
 use App\Models\Image;
 use App\Models\User;
+use Illuminate\Broadcasting\Broadcasters\PusherBroadcaster;
+use Illuminate\Support\Facades\Broadcast;
 use Illuminate\Support\Facades\Event;
 use Inertia\Testing\AssertableInertia as Assert;
+use Pusher\Pusher;
 use Spatie\MediaLibrary\Conversions\ConversionCollection;
 use Spatie\MediaLibrary\Conversions\FileManipulator;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 beforeEach(function () {
+    $pusher = $this->pusher = Mockery::mock(Pusher::class);
+    Broadcast::extend('reverb', static fn () => new PusherBroadcaster($pusher));
+
     // Channels were registered against the null broadcaster during test boot.
     config(['broadcasting.default' => 'reverb']);
     require base_path('routes/channels.php');
@@ -95,7 +101,9 @@ it('serves the thumbnail webp URL only once that conversion is generated', funct
 });
 
 it('allows authenticated admins to subscribe to image updates', function () {
-    config(['broadcasting.default' => 'reverb']);
+    $this->pusher->shouldReceive('authorizeChannel')->once()
+        ->with('private-admin.images', '123.456')
+        ->andReturn('{"auth":"test-signature"}');
 
     $this->actingAs(User::factory()->create())
         ->postJson('/broadcasting/auth', [
@@ -105,6 +113,8 @@ it('allows authenticated admins to subscribe to image updates', function () {
 });
 
 it('rejects guest subscriptions to image updates', function () {
+    $this->pusher->shouldNotReceive('authorizeChannel');
+
     $this->postJson('/broadcasting/auth', [
         'socket_id' => '123.456',
         'channel_name' => 'private-admin.images',
