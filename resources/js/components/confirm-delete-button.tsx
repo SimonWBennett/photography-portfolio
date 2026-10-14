@@ -1,6 +1,5 @@
 import { useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { cn } from '@/lib/utils';
 import {
     Dialog,
     DialogClose,
@@ -11,6 +10,7 @@ import {
     DialogTitle,
     DialogTrigger,
 } from '@/components/ui/dialog';
+import { cn } from '@/lib/utils';
 
 type ConfirmDeleteButtonProps = {
     label: string;

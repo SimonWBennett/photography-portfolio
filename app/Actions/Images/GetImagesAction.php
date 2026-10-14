@@ -47,7 +47,7 @@ final class GetImagesAction
             'alt_text' => $image->alt_text,
             'caption' => $image->caption,
             'url' => $image->getFirstMedia('images')?->getFullUrl(),
-            'exif' => $image->exif_data
+            'exif' => $image->exif_data,
         ];
     }
 }
