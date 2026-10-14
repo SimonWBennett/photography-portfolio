@@ -1,0 +1,122 @@
+<?php
+
+use App\Enums\ImageStatus;
+use App\Events\ImageStatusUpdated;
+use App\Jobs\PerformImageConversionsJob;
+use App\Models\Image;
+use App\Models\User;
+use Illuminate\Broadcasting\Broadcasters\PusherBroadcaster;
+use Illuminate\Support\Facades\Broadcast;
+use Illuminate\Support\Facades\Event;
+use Inertia\Testing\AssertableInertia as Assert;
+use Pusher\Pusher;
+use Spatie\MediaLibrary\Conversions\ConversionCollection;
+use Spatie\MediaLibrary\Conversions\FileManipulator;
+use Spatie\MediaLibrary\MediaCollections\Models\Media;
+
+beforeEach(function () {
+    $pusher = $this->pusher = Mockery::mock(Pusher::class);
+    Broadcast::extend('reverb', static fn () => new PusherBroadcaster($pusher));
+
+    // Channels were registered against the null broadcaster during test boot.
+    config(['broadcasting.default' => 'reverb']);
+    require base_path('routes/channels.php');
+
+    $this->image = Image::create(['filename' => 'photo.jpg', 'title' => 'Test photo']);
+    $this->media = $this->image->media()->create([
+        'collection_name' => 'images',
+        'name' => 'photo',
+        'file_name' => 'photo.jpg',
+        'mime_type' => 'image/jpeg',
+        'disk' => 'public',
+        'conversions_disk' => 'public',
+        'size' => 100,
+        'manipulations' => [],
+        'custom_properties' => [],
+        'generated_conversions' => [],
+        'responsive_images' => [],
+    ]);
+});
+
+it('broadcasts processing and completion after all conversions are generated', function () {
+    Event::fake([ImageStatusUpdated::class]);
+
+    $manipulator = Mockery::mock(FileManipulator::class);
+    $manipulator->shouldReceive('performConversions')->once()
+        ->andReturnUsing(function (ConversionCollection $conversions, Media $media) use ($manipulator) {
+            expect($this->image->fresh()->status)->toBe(ImageStatus::PROCESSING);
+
+            foreach (['thumbnail', 'large', 'medium', 'small'] as $conversion) {
+                $media->markAsConversionGenerated($conversion);
+            }
+
+            return $manipulator;
+        });
+
+    $job = new PerformImageConversionsJob(new ConversionCollection, $this->media);
+    $job->handle($manipulator);
+
+    expect($this->image->fresh()->status)->toBe(ImageStatus::COMPLETE);
+    Event::assertDispatched(ImageStatusUpdated::class, fn ($event) => $event->imageId === $this->image->id && $event->status === ImageStatus::PROCESSING);
+    Event::assertDispatched(ImageStatusUpdated::class, fn ($event) => $event->imageId === $this->image->id && $event->status === ImageStatus::COMPLETE);
+    Event::assertDispatchedTimes(ImageStatusUpdated::class, 2);
+});
+
+it('does not mark incomplete conversions as complete', function () {
+    Event::fake([ImageStatusUpdated::class]);
+    $manipulator = Mockery::mock(FileManipulator::class);
+    $manipulator->shouldReceive('performConversions')->once()->andReturnSelf();
+    $job = new PerformImageConversionsJob(new ConversionCollection, $this->media);
+
+    expect(fn () => $job->handle($manipulator))->toThrow(RuntimeException::class);
+    expect($this->image->fresh()->status)->toBe(ImageStatus::PROCESSING);
+    Event::assertNotDispatched(ImageStatusUpdated::class, fn ($event) => $event->status === ImageStatus::COMPLETE);
+});
+
+it('broadcasts terminal conversion failures', function () {
+    Event::fake([ImageStatusUpdated::class]);
+    $job = new PerformImageConversionsJob(new ConversionCollection, $this->media);
+    $job->failed(new RuntimeException('Conversion failed'));
+
+    expect($this->image->fresh()->status)->toBe(ImageStatus::FAILED);
+    Event::assertDispatched(ImageStatusUpdated::class, fn ($event) => $event->imageId === $this->image->id && $event->status === ImageStatus::FAILED);
+});
+
+it('serves the thumbnail webp URL only once that conversion is generated', function () {
+    $this->actingAs(User::factory()->create())->get(route('admin.photos.index'))
+        ->assertInertia(fn (Assert $page) => $page->component('admin/photos/index')
+            ->where('images.0.thumbnail', null)
+            ->where('images.0.url', $this->media->getFullUrl())
+            ->where('images.0.alt_text', null)
+            ->where('images.0.status', 'staged'));
+
+    $this->media->markAsConversionGenerated('thumbnail');
+    $this->image->update(['status' => ImageStatus::COMPLETE]);
+
+    $this->get(route('admin.photos.index'))
+        ->assertInertia(fn (Assert $page) => $page->component('admin/photos/index')
+            ->where('images.0.thumbnail', $this->media->getFullUrl('thumbnail'))
+            ->where('images.0.url', $this->media->getFullUrl())
+            ->where('images.0.status', 'complete'));
+});
+
+it('allows authenticated admins to subscribe to image updates', function () {
+    $this->pusher->shouldReceive('authorizeChannel')->once()
+        ->with('private-admin.images', '123.456')
+        ->andReturn('{"auth":"test-signature"}');
+
+    $this->actingAs(User::factory()->create())
+        ->postJson('/broadcasting/auth', [
+            'socket_id' => '123.456',
+            'channel_name' => 'private-admin.images',
+        ])->assertOk()->assertJsonStructure(['auth']);
+});
+
+it('rejects guest subscriptions to image updates', function () {
+    $this->pusher->shouldNotReceive('authorizeChannel');
+
+    $this->postJson('/broadcasting/auth', [
+        'socket_id' => '123.456',
+        'channel_name' => 'private-admin.images',
+    ])->assertForbidden();
+});

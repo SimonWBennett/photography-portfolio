@@ -1,8 +1,13 @@
 import { createInertiaApp } from '@inertiajs/react';
+import { configureEcho } from '@laravel/echo-react';
 import { initializeTheme } from '@/hooks/use-appearance';
 
 import AdminLayout from '@/layouts/admin-layout';
 import SiteLayout from '@/layouts/site-layout';
+
+configureEcho({
+    broadcaster: 'reverb',
+});
 
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
 
