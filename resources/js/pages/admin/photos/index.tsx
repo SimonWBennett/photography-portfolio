@@ -109,13 +109,18 @@ export default function Index({ images }: { images: Image[] }) {
                 <div className="ml-auto flex gap-2">
                     <Button
                         asChild
-                        className="cursor-pointer transition-[color,box-shadow] hover:shadow-md"
+                        className="w-[150px] cursor-pointer transition-[color,box-shadow] hover:shadow-md"
                     >
                         <Link href={upload()}>Add Photo</Link>
                     </Button>
                     <ConfirmDeleteButton
+                        className="w-[150px] shrink-0 px-2"
                         label={
-                            isDeletingSelected ? 'Deleting…' : 'Delete Selected'
+                            isDeletingSelected
+                                ? 'Deleting…'
+                                : hasSelectedPhotos
+                                  ? `Delete ${selectedImages.length} Photos`
+                                  : 'Delete Selected'
                         }
                         title="Delete selected photos?"
                         description={`You are about to delete ${selectedImages.length} selected ${selectedImages.length === 1 ? 'photo' : 'photos'}.`}
@@ -125,134 +130,152 @@ export default function Index({ images }: { images: Image[] }) {
                 </div>
             </div>
 
-            <table className="w-full text-left">
-                <thead>
-                    <tr className="border-b">
-                        <th scope="col" className="w-12 p-3">
-                            <Checkbox
-                                aria-label="Select all photos on this page"
-                                disabled={isDeletingSelected}
-                                checked={
-                                    selectedVisibleCount ===
-                                    visibleImages.length
-                                        ? true
-                                        : selectedVisibleCount > 0
-                                          ? 'indeterminate'
-                                          : false
-                                }
-                                onCheckedChange={(checked) => {
-                                    setSelectedPhotoIds((selected) =>
-                                        checked === true
-                                            ? [
-                                                  ...new Set([
-                                                      ...selected,
-                                                      ...visibleImages.map(
-                                                          (image) => image.id,
-                                                      ),
-                                                  ]),
-                                              ]
-                                            : selected.filter(
-                                                  (id) =>
-                                                      !visibleImages.some(
-                                                          (image) =>
-                                                              image.id === id,
-                                                      ),
-                                              ),
-                                    );
-                                }}
-                                className="cursor-pointer border-zinc-600"
-                            />
-                        </th>
-                        <th scope="col" className="p-3">
-                            Photo
-                        </th>
-                        <th scope="col" className="p-3">
-                            Title
-                        </th>
-                        <th scope="col" className="p-3">
-                            Conversion status
-                        </th>
-                        <th scope="col" className="p-3">
-                            Actions
-                        </th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {visibleImages.map((image) => (
-                        <tr key={image.id} className="border-b">
-                            <td className="p-3">
+            <div className="overflow-x-auto">
+                <table className="w-full min-w-[720px] table-fixed text-left">
+                    <colgroup>
+                        <col className="w-12" />
+                        <col className="w-40" />
+                        <col />
+                        <col className="w-44" />
+                        <col className="w-48" />
+                    </colgroup>
+                    <thead>
+                        <tr className="border-b">
+                            <th scope="col" className="w-12 p-3">
                                 <Checkbox
-                                    aria-label={`Select photo: ${image.title}`}
+                                    aria-label="Select all photos on this page"
                                     disabled={isDeletingSelected}
-                                    checked={selectedPhotoIds.includes(
-                                        image.id,
-                                    )}
+                                    checked={
+                                        selectedVisibleCount ===
+                                        visibleImages.length
+                                            ? true
+                                            : selectedVisibleCount > 0
+                                              ? 'indeterminate'
+                                              : false
+                                    }
                                     onCheckedChange={(checked) => {
                                         setSelectedPhotoIds((selected) =>
                                             checked === true
-                                                ? [...selected, image.id]
+                                                ? [
+                                                      ...new Set([
+                                                          ...selected,
+                                                          ...visibleImages.map(
+                                                              (image) =>
+                                                                  image.id,
+                                                          ),
+                                                      ]),
+                                                  ]
                                                 : selected.filter(
-                                                      (id) => id !== image.id,
+                                                      (id) =>
+                                                          !visibleImages.some(
+                                                              (image) =>
+                                                                  image.id ===
+                                                                  id,
+                                                          ),
                                                   ),
                                         );
                                     }}
                                     className="cursor-pointer border-zinc-600"
                                 />
-                            </td>
-                            <td className="w-40 p-3">
-                                {image.thumbnail ? (
-                                    <button
-                                        type="button"
-                                        aria-label={`View full photo: ${image.title}`}
-                                        disabled={!image.url}
-                                        onClick={() =>
-                                            setPreviewPhotoId(image.id)
-                                        }
-                                        className="cursor-pointer rounded transition-opacity hover:opacity-80 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-default"
-                                    >
-                                        <img
-                                            src={image.thumbnail}
-                                            alt=""
-                                            loading="lazy"
-                                            className="h-20 w-32 rounded object-contain"
-                                        />
-                                    </button>
-                                ) : (
-                                    <div className="flex h-20 w-32 items-center justify-center rounded bg-muted text-xs text-muted-foreground">
-                                        No preview yet
-                                    </div>
-                                )}
-                            </td>
-                            <td className="p-3">{image.title}</td>
-                            <td className="p-3 capitalize">{image.status}</td>
-                            <td className="p-3">
-                                <div className="grid w-fit grid-cols-[1.5fr_1fr] gap-2">
-                                    <Button
-                                        asChild
-                                        size="sm"
-                                        className="cursor-pointer transition-[color,box-shadow] hover:shadow-md"
-                                    >
-                                        <Link href={edit(image.id)}>Edit</Link>
-                                    </Button>
-                                    <ConfirmDeleteButton
-                                        label="Delete"
-                                        variant="outline"
-                                        title="Delete photo?"
-                                        description={`You are about to delete “${image.title}”.`}
-                                        size="sm"
-                                        disabled={isDeletingSelected}
-                                        onConfirm={() =>
-                                            router.delete(
-                                                deleteMethod(image.id).url,
-                                            )
-                                        }
-                                    />
-                                </div>
-                            </td>
+                            </th>
+                            <th scope="col" className="p-3">
+                                Photo
+                            </th>
+                            <th scope="col" className="p-3">
+                                Title
+                            </th>
+                            <th scope="col" className="p-3">
+                                Conversion status
+                            </th>
+                            <th scope="col" className="p-3">
+                                Actions
+                            </th>
                         </tr>
-                    ))}
-                </tbody>
-            </table>
+                    </thead>
+                    <tbody>
+                        {visibleImages.map((image) => (
+                            <tr key={image.id} className="border-b">
+                                <td className="p-3">
+                                    <Checkbox
+                                        aria-label={`Select photo: ${image.title}`}
+                                        disabled={isDeletingSelected}
+                                        checked={selectedPhotoIds.includes(
+                                            image.id,
+                                        )}
+                                        onCheckedChange={(checked) => {
+                                            setSelectedPhotoIds((selected) =>
+                                                checked === true
+                                                    ? [...selected, image.id]
+                                                    : selected.filter(
+                                                          (id) =>
+                                                              id !== image.id,
+                                                      ),
+                                            );
+                                        }}
+                                        className="cursor-pointer border-zinc-600"
+                                    />
+                                </td>
+                                <td className="w-40 p-3">
+                                    {image.thumbnail ? (
+                                        <button
+                                            type="button"
+                                            aria-label={`View full photo: ${image.title}`}
+                                            disabled={!image.url}
+                                            onClick={() =>
+                                                setPreviewPhotoId(image.id)
+                                            }
+                                            className="cursor-pointer rounded transition-opacity hover:opacity-80 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-default"
+                                        >
+                                            <img
+                                                src={image.thumbnail}
+                                                alt=""
+                                                loading="lazy"
+                                                className="h-20 w-32 rounded object-contain"
+                                            />
+                                        </button>
+                                    ) : (
+                                        <div className="flex h-20 w-32 items-center justify-center rounded bg-muted text-xs text-muted-foreground">
+                                            No preview yet
+                                        </div>
+                                    )}
+                                </td>
+                                <td className="p-3 wrap-anywhere">
+                                    {image.title}
+                                </td>
+                                <td className="p-3 capitalize">
+                                    {image.status}
+                                </td>
+                                <td className="p-3">
+                                    <div className="grid w-fit grid-cols-[1.5fr_1fr] gap-2">
+                                        <Button
+                                            asChild
+                                            size="sm"
+                                            className="cursor-pointer transition-[color,box-shadow] hover:shadow-md"
+                                        >
+                                            <Link href={edit(image.id)}>
+                                                Edit
+                                            </Link>
+                                        </Button>
+                                        <ConfirmDeleteButton
+                                            label="Delete"
+                                            variant="outline"
+                                            title="Delete photo?"
+                                            description={`You are about to delete “${image.title}”.`}
+                                            size="sm"
+                                            disabled={isDeletingSelected}
+                                            onConfirm={() =>
+                                                router.delete(
+                                                    deleteMethod(image.id).url,
+                                                )
+                                            }
+                                        />
+                                    </div>
+                                </td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            </div>
             {totalPages > 1 && (
                 <nav
                     aria-label="Photo pagination"

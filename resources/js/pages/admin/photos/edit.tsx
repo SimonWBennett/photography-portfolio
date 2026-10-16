@@ -1,9 +1,20 @@
-import { Head, Link, useForm } from '@inertiajs/react';
+import type { PendingVisit } from '@inertiajs/core';
+import { Head, Link, router, useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import ConfirmDeleteButton from '@/components/confirm-delete-button';
 import InputError from '@/components/input-error';
 import PhotoInformation from '@/components/panels/photo-information';
 import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogClose,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
@@ -18,17 +29,132 @@ type ExistingImage = {
     exif: Record<string, unknown> | null;
 };
 
+type HistoryNavigationEvent = Event & {
+    navigationType: string;
+    destination: { key: string; sameDocument: boolean };
+};
+
+type BrowserNavigation = EventTarget & {
+    currentEntry: { key: string } | null;
+    traverseTo: (key: string) => { finished: Promise<unknown> };
+};
+
 export default function Edit({ image }: { image: ExistingImage }) {
     return <EditForm key={image.id} image={image} />;
 }
 
 function EditForm({ image }: { image: ExistingImage }) {
+    const [pendingVisit, setPendingVisit] = useState<PendingVisit | null>(null);
+    const [pendingHistoryKey, setPendingHistoryKey] = useState<string | null>(
+        null,
+    );
+    const approvedHistoryKey = useRef<string | null>(null);
+    const allowNavigation = useRef(false);
+    const stayButton = useRef<HTMLButtonElement>(null);
     const { delete: deletePhoto, processing: deleting } = useForm({});
-    const { data, setData, put, processing, errors } = useForm({
-        title: image.title,
-        alt_text: image.alt_text ?? '',
-        caption: image.caption ?? '',
-    });
+    const { data, setData, put, processing, errors, isDirty, setDefaults } =
+        useForm({
+            title: image.title,
+            alt_text: image.alt_text ?? '',
+            caption: image.caption ?? '',
+        });
+
+    useEffect(() => {
+        if (!isDirty) {
+            return;
+        }
+
+        const removeBeforeListener = router.on('before', (event) => {
+            const { method, url } = event.detail.visit;
+            const isSave =
+                method === 'put' && url.pathname === update(image.id).url;
+            const isConfirmedDelete =
+                method === 'delete' &&
+                url.pathname === deleteMethod(image.id).url;
+
+            if (!isSave && !isConfirmedDelete && !allowNavigation.current) {
+                event.preventDefault();
+                setPendingHistoryKey(null);
+                setPendingVisit(event.detail.visit);
+            }
+        });
+
+        function warnBeforeUnload(event: BeforeUnloadEvent) {
+            if (approvedHistoryKey.current === 'back') {
+                return;
+            }
+
+            event.preventDefault();
+            event.returnValue = '';
+        }
+
+        window.addEventListener('beforeunload', warnBeforeUnload);
+
+        const navigation = (
+            window as Window & { navigation?: BrowserNavigation }
+        ).navigation;
+
+        function warnBeforeHistoryNavigation(event: Event) {
+            const historyEvent = event as HistoryNavigationEvent;
+
+            if (historyEvent.navigationType !== 'traverse') {
+                return;
+            }
+
+            if (approvedHistoryKey.current === historyEvent.destination.key) {
+                approvedHistoryKey.current = null;
+
+                return;
+            }
+
+            if (event.cancelable && historyEvent.destination.sameDocument) {
+                event.preventDefault();
+                setPendingVisit(null);
+                setPendingHistoryKey(historyEvent.destination.key);
+            }
+        }
+
+        navigation?.addEventListener('navigate', warnBeforeHistoryNavigation);
+
+        // Older browsers and insecure origins cannot use the Navigation API.
+        // Restore the current entry before asking, so Inertia keeps the form mounted.
+        let restoringHistory = false;
+
+        function warnBeforePopState(event: PopStateEvent) {
+            if (approvedHistoryKey.current === 'back') {
+                approvedHistoryKey.current = null;
+
+                return;
+            }
+
+            event.stopImmediatePropagation();
+
+            if (restoringHistory) {
+                restoringHistory = false;
+                setPendingVisit(null);
+                setPendingHistoryKey('back');
+
+                return;
+            }
+
+            restoringHistory = true;
+            window.history.forward();
+        }
+
+        if (!navigation?.currentEntry) {
+            window.addEventListener('popstate', warnBeforePopState, true);
+        }
+
+        return () => {
+            removeBeforeListener();
+            window.removeEventListener('beforeunload', warnBeforeUnload);
+            window.removeEventListener('popstate', warnBeforePopState, true);
+            navigation?.removeEventListener(
+                'navigate',
+                warnBeforeHistoryNavigation,
+            );
+        };
+    }, [image.id, isDirty]);
 
     function submit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
@@ -37,7 +163,9 @@ function EditForm({ image }: { image: ExistingImage }) {
             return;
         }
 
-        put(update(image.id).url);
+        put(update(image.id).url, {
+            onSuccess: () => setDefaults(data),
+        });
     }
 
     return (
@@ -139,6 +267,92 @@ function EditForm({ image }: { image: ExistingImage }) {
                     </div>
                 </div>
             </form>
+            <Dialog
+                open={pendingVisit !== null || pendingHistoryKey !== null}
+                onOpenChange={(open) => {
+                    if (!open) {
+                        setPendingVisit(null);
+                        setPendingHistoryKey(null);
+                    }
+                }}
+            >
+                <DialogContent
+                    onOpenAutoFocus={(event) => {
+                        event.preventDefault();
+                        stayButton.current?.focus();
+                    }}
+                >
+                    <DialogHeader>
+                        <DialogTitle>Discard unsaved changes?</DialogTitle>
+                        <DialogDescription>
+                            You have unsaved changes. Leaving this page will
+                            discard them. This action cannot be undone.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter>
+                        <DialogClose asChild>
+                            <Button
+                                ref={stayButton}
+                                type="button"
+                                variant="outline"
+                                className="cursor-pointer"
+                            >
+                                Keep editing
+                            </Button>
+                        </DialogClose>
+                        <Button
+                            type="button"
+                            variant="destructive"
+                            className="cursor-pointer transition-[color,box-shadow] hover:shadow-md"
+                            onClick={() => {
+                                if (pendingHistoryKey) {
+                                    if (pendingHistoryKey === 'back') {
+                                        approvedHistoryKey.current = 'back';
+                                        setPendingHistoryKey(null);
+                                        window.history.back();
+
+                                        return;
+                                    }
+
+                                    const navigation = (
+                                        window as Window & {
+                                            navigation?: BrowserNavigation;
+                                        }
+                                    ).navigation;
+                                    approvedHistoryKey.current =
+                                        pendingHistoryKey;
+                                    setPendingHistoryKey(null);
+                                    navigation
+                                        ?.traverseTo(pendingHistoryKey)
+                                        .finished.catch(() => {
+                                            approvedHistoryKey.current = null;
+                                        });
+
+                                    return;
+                                }
+
+                                if (!pendingVisit) {
+                                    return;
+                                }
+
+                                setPendingVisit(null);
+                                allowNavigation.current = true;
+
+                                try {
+                                    router.visit(
+                                        pendingVisit.url,
+                                        pendingVisit,
+                                    );
+                                } finally {
+                                    allowNavigation.current = false;
+                                }
+                            }}
+                        >
+                            Discard changes
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
         </div>
     );
 }
