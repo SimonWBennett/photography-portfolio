@@ -47,6 +47,7 @@ export default function PhotoUpload({
     const inputId = id ?? `photo-upload-${generatedId}`;
     const inputRef = React.useRef<HTMLInputElement>(null);
     const dragDepth = React.useRef(0);
+    const suppressPickerClick = React.useRef(false);
 
     const [selection, setSelection] = React.useState<PhotoSelection | null>(
         null,
@@ -167,11 +168,13 @@ export default function PhotoUpload({
     };
 
     const handleDrop = (event: React.DragEvent<HTMLLabelElement>) => {
-        if (!isFileDrag(event) || disabled) {
+        if (!isFileDrag(event)) {
             return;
         }
 
         event.preventDefault();
+        event.stopPropagation();
+        suppressPickerClick.current = true;
         dragDepth.current = 0;
         setIsDragging(false);
 
@@ -191,8 +194,22 @@ export default function PhotoUpload({
                 onDragLeave={handleDragLeave}
                 onDragOver={handleDragOver}
                 onDrop={handleDrop}
+                onPointerDown={() => {
+                    suppressPickerClick.current = false;
+                }}
+                onKeyDown={(event) => {
+                    if (event.key === 'Enter' || event.key === ' ') {
+                        suppressPickerClick.current = false;
+                    }
+                }}
+                onClickCapture={(event) => {
+                    if (suppressPickerClick.current) {
+                        event.preventDefault();
+                        event.stopPropagation();
+                    }
+                }}
                 className={cn(
-                    'relative flex min-h-48 w-full cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed p-6 text-center transition-colors',
+                    'relative flex h-[400px] w-full cursor-pointer flex-col items-center justify-center overflow-hidden rounded-lg border-2 border-dashed bg-charcoal p-6 text-center text-white transition-colors',
                     'border-muted-foreground/25 hover:border-muted-foreground/50',
                     isDragging && 'border-primary bg-primary/10',
                     error && 'border-destructive',
@@ -221,7 +238,7 @@ export default function PhotoUpload({
                     <img
                         src={selection?.previewUrl ?? initialPreviewUrl!}
                         alt="Photo preview"
-                        className="max-h-[50vh] max-w-full rounded-md object-contain"
+                        className="h-full min-h-0 max-w-full rounded-md object-contain"
                     />
                 ) : (
                     <>

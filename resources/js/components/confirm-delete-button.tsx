@@ -20,6 +20,7 @@ type ConfirmDeleteButtonProps = {
     disabled?: boolean;
     size?: 'default' | 'sm';
     variant?: 'destructive' | 'outline';
+    className?: string;
 };
 
 export default function ConfirmDeleteButton({
@@ -30,6 +31,7 @@ export default function ConfirmDeleteButton({
     disabled = false,
     size = 'default',
     variant = 'destructive',
+    className,
 }: ConfirmDeleteButtonProps) {
     const [open, setOpen] = useState(false);
     const cancelButton = useRef<HTMLButtonElement>(null);
@@ -46,6 +48,7 @@ export default function ConfirmDeleteButton({
                         'cursor-pointer transition-[color,box-shadow] hover:shadow-md disabled:bg-zinc-200 disabled:text-zinc-600 disabled:opacity-100 disabled:shadow-none',
                         variant === 'outline' &&
                             'border-red-600 bg-background text-red-600 hover:bg-background hover:text-red-700 disabled:border-zinc-200',
+                        className,
                     )}
                 >
                     {label}

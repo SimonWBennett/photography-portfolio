@@ -14,6 +14,7 @@ final class GetImagesAction
     {
         return Image::query()
             ->with('media')
+            ->orderBy('id')
             ->get()
             ->map(function (Image $image): array {
                 $media = $image->getFirstMedia('images');

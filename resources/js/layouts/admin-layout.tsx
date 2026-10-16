@@ -1,6 +1,7 @@
 import { Link, usePage } from '@inertiajs/react';
 import type { PropsWithChildren } from 'react';
 
+import { Toaster } from '@/components/ui/sonner';
 import { useCurrentUrl } from '@/hooks/use-current-url';
 import AdminFooter from '@/layouts/blocks/admin-footer';
 import AdminHeader from '@/layouts/blocks/admin-header';
@@ -63,6 +64,7 @@ export default function AdminLayout({ children }: PropsWithChildren) {
 
                 <AdminFooter />
             </div>
+            <Toaster />
         </div>
     );
 }

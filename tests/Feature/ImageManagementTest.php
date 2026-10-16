@@ -25,6 +25,18 @@ it('loads the upload screen without an existing image', function () {
             ->missing('image'));
 });
 
+it('opens the last index page only when requested', function () {
+    $this->actingAs(User::factory()->create())
+        ->get(route('admin.photos.index', ['page' => 'last']))
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('admin/photos/index')
+            ->where('showLastPage', true));
+
+    $this->get(route('admin.photos.index'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('showLastPage', false));
+});
+
 it('loads the edit screen with existing image data', function () {
     $media = $this->image->media()->create([
         'collection_name' => 'images',
@@ -218,10 +230,17 @@ it('accepts JPEG uploads', function (string $filename) {
         ->post(route('admin.photos.store'), [
             'title' => 'JPEG upload',
             'image' => UploadedFile::fake()->image($filename),
-        ])->assertSessionHasNoErrors()->assertRedirect(route('admin.photos.index'));
+        ])->assertSessionHasNoErrors()->assertRedirect(route('admin.photos.index', ['page' => 'last']));
 
     $image = Image::where('title', 'JPEG upload')->sole();
     expect($image->getFirstMedia('images')->mime_type)->toBe('image/jpeg');
+
+    $this->get(route('admin.photos.index', ['page' => 'last']))
+        ->assertInertia(fn (Assert $page) => $page
+            ->hasFlash('toast', [
+                'type' => 'success',
+                'message' => 'JPEG upload saved successfully',
+            ]));
 })->with(['photo.jpg', 'photo.jpeg']);
 
 it('accepts JPEG uploads and replacements up to 25 MB', function () {
@@ -243,7 +262,7 @@ it('accepts JPEG uploads and replacements up to 25 MB', function () {
         ->post(route('admin.photos.store'), [
             'title' => 'Large upload',
             'image' => $largeImage('large.jpg'),
-        ])->assertSessionHasNoErrors()->assertRedirect(route('admin.photos.index'));
+        ])->assertSessionHasNoErrors()->assertRedirect(route('admin.photos.index', ['page' => 'last']));
 
     $this->post(route('admin.photos.update', $this->image), [
         '_method' => 'put',
@@ -289,7 +308,7 @@ it('accepts JPEG uploads and replacements declared as image/jpg', function () {
         ->post(route('admin.photos.store'), [
             'title' => 'JPG upload',
             'image' => $file,
-        ])->assertSessionHasNoErrors()->assertRedirect(route('admin.photos.index'));
+        ])->assertSessionHasNoErrors()->assertRedirect(route('admin.photos.index', ['page' => 'last']));
 
     $replacement = UploadedFile::fake()->image('replacement.jpg');
     $this->post(route('admin.photos.update', $this->image), [

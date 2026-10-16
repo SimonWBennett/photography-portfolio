@@ -17,12 +17,13 @@ use Inertia\Response;
 
 class ImageController extends Controller
 {
-    public function index(GetImagesAction $getImagesAction): Response
+    public function index(Request $request, GetImagesAction $getImagesAction): Response
     {
         $images = $getImagesAction::getAllImages();
 
         return Inertia::render('admin/photos/index', [
             'images' => $images,
+            'showLastPage' => $request->query('page') === 'last',
         ]);
     }
 
@@ -91,6 +92,11 @@ class ImageController extends Controller
             caption: $validated['caption'] ?? null,
         )->stageImageFile();
 
-        return to_route('admin.photos.index');
+        Inertia::flash('toast', [
+            'type' => 'success',
+            'message' => $validated['title'].' saved successfully',
+        ]);
+
+        return to_route('admin.photos.index', ['page' => 'last']);
     }
 }

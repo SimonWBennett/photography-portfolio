@@ -4,10 +4,10 @@ namespace App\Events;
 
 use App\Enums\ImageStatus;
 use Illuminate\Broadcasting\PrivateChannel;
-use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
+use Illuminate\Contracts\Broadcasting\ShouldBroadcastNow;
 use Illuminate\Foundation\Events\Dispatchable;
 
-class ImageStatusUpdated implements ShouldBroadcast
+class ImageStatusUpdated implements ShouldBroadcastNow
 {
     use Dispatchable;
 

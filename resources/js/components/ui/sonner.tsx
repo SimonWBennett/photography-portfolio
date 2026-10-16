@@ -11,12 +11,16 @@ function Toaster({ ...props }: ToasterProps) {
         <Sonner
             theme={appearance}
             className="toaster group"
-            position="bottom-right"
+            position="top-center"
+            richColors
             style={
                 {
                     '--normal-bg': 'var(--popover)',
                     '--normal-text': 'var(--popover-foreground)',
                     '--normal-border': 'var(--border)',
+                    '--success-bg': '#15803d',
+                    '--success-text': '#ffffff',
+                    '--success-border': '#166534',
                 } as React.CSSProperties
             }
             {...props}
