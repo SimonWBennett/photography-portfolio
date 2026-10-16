@@ -26,9 +26,15 @@ function refreshImages() {
     router.reload({ only: ['images'] });
 }
 
-export default function Index({ images }: { images: Image[] }) {
-    const [page, setPage] = useState(1);
+export default function Index({
+    images,
+    showLastPage,
+}: {
+    images: Image[];
+    showLastPage: boolean;
+}) {
     const totalPages = Math.max(1, Math.ceil(images.length / 6));
+    const [page, setPage] = useState(() => (showLastPage ? totalPages : 1));
     const currentPage = Math.min(page, totalPages);
     const visibleImages = images.slice((currentPage - 1) * 6, currentPage * 6);
     const [previewPhotoId, setPreviewPhotoId] = useState<number | null>(null);
@@ -286,7 +292,14 @@ export default function Index({ images }: { images: Image[] }) {
                         {Math.min(currentPage * 6, images.length)} of{' '}
                         {images.length} photos
                     </p>
-                    <div className="flex items-center gap-3">
+                    <div className="flex flex-wrap items-center gap-3">
+                        <Button
+                            variant="outline"
+                            disabled={currentPage === 1 || isDeletingSelected}
+                            onClick={() => setPage(1)}
+                        >
+                            First
+                        </Button>
                         <Button
                             variant="outline"
                             disabled={currentPage === 1 || isDeletingSelected}
@@ -305,6 +318,15 @@ export default function Index({ images }: { images: Image[] }) {
                             onClick={() => setPage(currentPage + 1)}
                         >
                             Next
+                        </Button>
+                        <Button
+                            variant="outline"
+                            disabled={
+                                currentPage === totalPages || isDeletingSelected
+                            }
+                            onClick={() => setPage(totalPages)}
+                        >
+                            Last
                         </Button>
                     </div>
                 </nav>

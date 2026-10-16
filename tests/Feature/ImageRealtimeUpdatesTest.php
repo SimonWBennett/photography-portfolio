@@ -62,6 +62,39 @@ it('broadcasts processing and completion after all conversions are generated', f
     Event::assertDispatchedTimes(ImageStatusUpdated::class, 2);
 });
 
+it('broadcasts processing immediately before conversions run', function () {
+    $broadcasted = false;
+    $this->pusher->shouldReceive('trigger')->once()
+        ->with(['private-admin.images'], ImageStatusUpdated::class, Mockery::on(
+            function (array $payload) use (&$broadcasted) {
+                $broadcasted = $payload['imageId'] === $this->image->id
+                    && $payload['status'] === ImageStatus::PROCESSING;
+
+                return $broadcasted;
+            }
+        ), [])
+        ->andReturn((object) []);
+
+    $manipulator = Mockery::mock(FileManipulator::class);
+    $manipulator->shouldReceive('performConversions')->once()
+        ->andReturnUsing(function () use (&$broadcasted) {
+            expect($broadcasted)->toBeTrue();
+            expect($this->image->fresh()->status)->toBe(ImageStatus::PROCESSING);
+
+            $this->actingAs(User::factory()->create())
+                ->get(route('admin.photos.index'))
+                ->assertInertia(fn (Assert $page) => $page
+                    ->where('images.0.status', 'processing'));
+
+            throw new RuntimeException('Stop after checking processing');
+        });
+
+    $job = new PerformImageConversionsJob(new ConversionCollection, $this->media);
+
+    expect(fn () => $job->handle($manipulator))
+        ->toThrow(RuntimeException::class, 'Stop after checking processing');
+});
+
 it('does not mark incomplete conversions as complete', function () {
     Event::fake([ImageStatusUpdated::class]);
     $manipulator = Mockery::mock(FileManipulator::class);
