@@ -25,7 +25,7 @@
         "larastan/larastan": "^3.9",
         "laravel/pail": "^1.2.5",
         "laravel/pao": "^1.0.6",
-        "laravel/pint": "^1.27",
+        "laravel/pint": "^1.32.3",
         "laravel/sail": "^1.53",
         "laravel/telescope": "^5.22",
         "mockery/mockery": "^1.6",
