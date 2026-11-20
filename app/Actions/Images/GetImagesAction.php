@@ -2,37 +2,40 @@
 
 namespace App\Actions\Images;
 
+use App\Enums\ImageStatus;
 use App\Models\Image;
-use Illuminate\Support\Collection;
 
 final class GetImagesAction
 {
     /**
-     * @return Collection<int, array{id: int<0, max>, title: string, status: 'complete'|'failed'|'processing'|'staged', thumbnail: string|null, url: string|null, alt_text: string|null, caption: string|null}>
+     * @return list<array{id: int, title: string, status: value-of<ImageStatus>, thumbnail: string|null, url: string|null, alt_text: string|null, caption: string|null}>
      */
-    public static function getAllImages(): Collection
+    public static function getAllImages(): array
     {
-        return Image::query()
+        $images = Image::query()
             ->with('media')
             ->orderBy('id')
-            ->get()
-            ->map(function (Image $image): array {
-                $media = $image->getFirstMedia('images');
-                $thumbnail = $media?->hasGeneratedConversion('thumbnail')
-                    ? $media->getFullUrl('thumbnail')
-                    : null;
+            ->get();
 
-                return [
-                    'id' => $image->id,
-                    'title' => $image->title,
-                    'status' => $image->status->value,
-                    'thumbnail' => $thumbnail,
-                    'url' => $media?->getFullUrl(),
-                    'alt_text' => $image->alt_text,
-                    'caption' => $image->caption,
+        $items = [];
+        foreach ($images as $image) {
+            $media = $image->getFirstMedia('images');
+            $thumbnail = $media?->hasGeneratedConversion('thumbnail')
+                ? $media->getFullUrl('thumbnail')
+                : null;
 
-                ];
-            });
+            $items[] = [
+                'id' => $image->id,
+                'title' => $image->title,
+                'status' => $image->status->value,
+                'thumbnail' => $thumbnail,
+                'url' => $media?->getFullUrl(),
+                'alt_text' => $image->alt_text,
+                'caption' => $image->caption,
+            ];
+        }
+
+        return $items;
     }
 
     /**

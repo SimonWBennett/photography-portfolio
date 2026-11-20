@@ -48,7 +48,9 @@ export function useCurrentUrl(): UseCurrentUrlReturn {
                 return urlToCompare.startsWith(path);
             }
 
-            return path.replace(/\/+$/, '') === urlToCompare.replace(/\/+$/, '');
+            return (
+                path.replace(/\/+$/, '') === urlToCompare.replace(/\/+$/, '')
+            );
         };
 
         if (!urlString.startsWith('http')) {
