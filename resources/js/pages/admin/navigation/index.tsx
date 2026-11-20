@@ -406,6 +406,9 @@ const Navigation: FC<NavigationProps> = ({ menuLocations, menus }) => {
                                             );
                                             const isChild =
                                                 item.parent_id !== 0;
+                                            const childCount = isChild
+                                                ? 0
+                                                : siblings(item.id).length;
                                             const parentId = isChild
                                                 ? item.parent_id
                                                 : item.id;
@@ -553,7 +556,15 @@ const Navigation: FC<NavigationProps> = ({ menuLocations, menus }) => {
                                                             {item.href}
                                                         </span>
                                                     </div>
-                                                    <div className="ml-auto flex gap-2">
+                                                    <div className="ml-auto flex items-center gap-2">
+                                                        {!isChild && (
+                                                            <span className="text-sm whitespace-nowrap text-muted-foreground">
+                                                                {childCount ===
+                                                                1
+                                                                    ? '(1 child)'
+                                                                    : `(${childCount} children)`}
+                                                            </span>
+                                                        )}
                                                         <Button
                                                             type="button"
                                                             variant="outline"
