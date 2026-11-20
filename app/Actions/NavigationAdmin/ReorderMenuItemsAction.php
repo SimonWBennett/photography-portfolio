@@ -30,11 +30,16 @@ class ReorderMenuItemsAction
             }
 
             if ($anchor->parent_id !== 0) {
-                $parent = MenuItem::query()->lockForUpdate()->find($anchor->parent_id);
+                $parent = MenuItem::query()
+                    ->where('parent_id', 0)
+                    ->where('menu_name', $anchor->menu_name)
+                    ->where('location', $anchor->location->value)
+                    ->lockForUpdate()
+                    ->find($anchor->parent_id);
 
                 if ($parent === null) {
                     throw ValidationException::withMessages([
-                        'items' => 'The parent menu item no longer exists.',
+                        'items' => 'The parent menu item is no longer available in this menu.',
                     ]);
                 }
             }

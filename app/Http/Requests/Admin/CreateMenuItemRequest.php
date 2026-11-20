@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Enums\MenuLocation;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Str;
@@ -45,11 +46,11 @@ class CreateMenuItemRequest extends FormRequest
         $location = $this->input('location');
 
         return [
-            'menu_name' => 'required|string',
-            'location' => 'required|string',
-            'text' => 'required|string',
-            'href' => ['bail', 'required', 'string', 'lowercase', 'regex:~\A/\S*\z~u'],
-            'position' => 'required|integer',
+            'menu_name' => 'required|string|max:255',
+            'location' => ['bail', 'required', 'string', Rule::enum(MenuLocation::class)],
+            'text' => 'required|string|max:255',
+            'href' => ['bail', 'required', 'string', 'max:255', 'lowercase', 'regex:~\A/\S*\z~u'],
+            'position' => 'required|integer|between:0,65535',
             'parent_id' => [
                 'bail',
                 'integer',
