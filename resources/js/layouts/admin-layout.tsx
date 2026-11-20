@@ -48,8 +48,8 @@ export default function AdminLayout({ children }: PropsWithChildren) {
     const { adminMenu = [] } = usePage().props;
 
     return (
-        <div className="flex min-h-svh">
-            <aside className="w-[20vw] max-w-[20vw] min-w-[300px] shrink-0 bg-black p-6 text-white">
+        <div className="flex min-h-svh flex-col md:flex-row">
+            <aside className="w-full shrink-0 bg-black p-6 text-white md:w-[20vw] md:min-w-[300px]">
                 <nav aria-label="Admin menu">
                     <AdminMenu items={adminMenu} />
                 </nav>
@@ -58,7 +58,7 @@ export default function AdminLayout({ children }: PropsWithChildren) {
             <div className="flex min-w-0 flex-1 flex-col">
                 <AdminHeader />
 
-                <main className="mx-auto w-full max-w-5xl flex-1">
+                <main className="mx-auto w-full max-w-7xl flex-1">
                     {children}
                 </main>
 

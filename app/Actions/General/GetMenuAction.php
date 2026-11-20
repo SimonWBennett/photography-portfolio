@@ -5,7 +5,7 @@ namespace App\Actions\General;
 use App\Enums\MenuLocation;
 use App\Models\MenuItem;
 
-final class GetMenu
+final class GetMenuAction
 {
     /**
      * @return array<int, array{id: int, text: string, href: string}>

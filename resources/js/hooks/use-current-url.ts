@@ -43,8 +43,15 @@ export function useCurrentUrl(): UseCurrentUrlReturn {
         const urlToCompare = currentUrl ?? currentUrlPath;
         const urlString = toUrl(urlToCheck);
 
-        const comparePath = (path: string): boolean =>
-            startsWith ? urlToCompare.startsWith(path) : path === urlToCompare;
+        const comparePath = (path: string): boolean => {
+            if (startsWith) {
+                return urlToCompare.startsWith(path);
+            }
+
+            return (
+                path.replace(/\/+$/, '') === urlToCompare.replace(/\/+$/, '')
+            );
+        };
 
         if (!urlString.startsWith('http')) {
             return comparePath(urlString);
