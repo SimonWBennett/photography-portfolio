@@ -14,7 +14,7 @@ class GetAllMenusAction
         $menus = [];
 
         foreach ($menuItems as $menuItem) {
-            $itemIndex = $menuItem->parent_id.'_'.$menuItem->position;
+            $itemIndex = $menuItem->parent_id.'_'.$menuItem->position.'_'.$menuItem->id;
             $menus[$menuItem->location->value][$menuItem->menu_name][$itemIndex] = $menuItem;
         }
 

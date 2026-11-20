@@ -1,11 +1,20 @@
-import { Head, useForm } from '@inertiajs/react';
+import { Head, router, useForm } from '@inertiajs/react';
 import { ChevronDown, ChevronRight, GripVertical } from 'lucide-react';
-import { Fragment, useRef, useState } from 'react';
+import { Fragment, useId, useRef, useState } from 'react';
 import type { DragEvent, FC } from 'react';
+import { toast } from 'sonner';
+import ConfirmDeleteButton from '@/components/confirm-delete-button';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
-import { create } from '@/routes/admin/navigation';
+import {
+    create,
+    destroy,
+    reorder,
+    update,
+    updateStatus,
+} from '@/routes/admin/navigation';
 import type { MainMenuItem } from '@/types/site';
 
 type MenuLocation = 'header' | 'footer';
@@ -13,6 +22,7 @@ type MenuLocation = 'header' | 'footer';
 type NavigationMenuItem = MainMenuItem & {
     parent_id: number;
     position: number;
+    is_active: boolean;
 };
 
 type CreateMenuItemData = Pick<MainMenuItem, 'text' | 'href'> & {
@@ -29,11 +39,158 @@ type NavigationProps = {
     >;
 };
 
-type DragPreview = {
+type MenuOrder = {
     group: string;
-    itemId: number;
     order: number[];
 };
+
+type DragPreview = MenuOrder & {
+    itemId: number;
+    originalIndex: number;
+};
+
+const menuColumns =
+    'grid-cols-[var(--menu-controls,2.5rem)_3rem_minmax(0,0.75fr)_minmax(0,1.75fr)_4.5rem] items-center gap-2 @min-[36rem]:grid-cols-[var(--menu-controls,2.5rem)_3rem_minmax(0,0.75fr)_minmax(0,1.75fr)_5.5rem_9rem]';
+const expandedGroupTint = 'bg-muted/60';
+
+function MenuItemCells({
+    item,
+    childCount,
+    saving,
+    onSaving,
+    onDelete,
+}: {
+    item: NavigationMenuItem;
+    childCount: number | null;
+    saving: boolean;
+    onSaving: (saving: boolean) => void;
+    onDelete: () => void;
+}) {
+    const [editing, setEditing] = useState(false);
+    const formId = useId();
+    const { data, setData, errors, clearErrors, submit, processing } = useForm({
+        text: item.text,
+        href: item.href,
+    });
+
+    return (
+        <>
+            {(['text', 'href'] as const).map((field) => (
+                <td
+                    key={field}
+                    role="cell"
+                    className={cn(
+                        'min-w-0 wrap-anywhere',
+                        field === 'href' &&
+                            !editing &&
+                            'text-sm text-muted-foreground',
+                    )}
+                >
+                    {editing ? (
+                        <>
+                            <Input
+                                form={formId}
+                                type="text"
+                                aria-label={field === 'text' ? 'Text' : 'Href'}
+                                aria-invalid={Boolean(errors[field])}
+                                value={data[field]}
+                                onChange={(event) =>
+                                    setData(field, event.target.value)
+                                }
+                                autoFocus={field === 'text'}
+                                required
+                            />
+                            {errors[field] && (
+                                <p
+                                    role="alert"
+                                    className="text-sm text-destructive"
+                                >
+                                    {errors[field]}
+                                </p>
+                            )}
+                        </>
+                    ) : (
+                        item[field]
+                    )}
+                </td>
+            ))}
+            <td
+                role="cell"
+                className="text-center text-sm text-muted-foreground"
+            >
+                {childCount === 1
+                    ? '(1 child)'
+                    : childCount !== null && `(${childCount} children)`}
+            </td>
+            <td
+                role="cell"
+                className="col-span-full flex flex-wrap items-center justify-end gap-2 @min-[36rem]:col-span-1"
+            >
+                {editing ? (
+                    <form
+                        id={formId}
+                        className="flex shrink-0 gap-2"
+                        onSubmit={(event) => {
+                            event.preventDefault();
+
+                            if (saving) {
+                                return;
+                            }
+
+                            submit(update(item.id), {
+                                preserveScroll: true,
+                                onStart: () => onSaving(true),
+                                onFinish: () => onSaving(false),
+                                onSuccess: () => setEditing(false),
+                            });
+                        }}
+                    >
+                        <Button type="submit" size="sm" disabled={saving}>
+                            Save
+                        </Button>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={processing}
+                            onClick={() => setEditing(false)}
+                        >
+                            Cancel
+                        </Button>
+                    </form>
+                ) : (
+                    <>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={saving}
+                            onClick={() => {
+                                setData({ text: item.text, href: item.href });
+                                clearErrors();
+                                setEditing(true);
+                            }}
+                        >
+                            Edit
+                        </Button>
+                        <ConfirmDeleteButton
+                            label="Delete"
+                            title={`Delete ${item.text}?`}
+                            description={
+                                childCount === null
+                                    ? 'This will permanently delete the menu item.'
+                                    : 'This will permanently delete the menu item and any attached children.'
+                            }
+                            size="sm"
+                            disabled={saving}
+                            onConfirm={onDelete}
+                        />
+                    </>
+                )}
+            </td>
+        </>
+    );
+}
 
 function DraftMenuItemRow({
     location,
@@ -64,88 +221,143 @@ function DraftMenuItemRow({
     });
 
     return (
-        <li
-            className={parentId === 0 ? 'border-b py-2' : 'ml-8 border-b py-2'}
+        <tr
+            role="row"
+            className={cn(
+                'border-b py-2',
+                parentId !== 0 && [expandedGroupTint, 'pl-4'],
+            )}
             style={{ order, opacity: draggedWithParent ? 0.35 : undefined }}
             hidden={hidden}
             data-parent-id={parentId}
         >
-            <form
-                className="flex flex-wrap items-start gap-2"
-                onSubmit={(event) => {
-                    event.preventDefault();
+            <td role="cell" colSpan={6} className="block">
+                <form
+                    className="flex flex-wrap items-start gap-2"
+                    onSubmit={(event) => {
+                        event.preventDefault();
 
-                    if (saving) {
-                        return;
-                    }
+                        if (saving) {
+                            return;
+                        }
 
-                    transform((fields): CreateMenuItemData => ({
-                        ...fields,
-                        menu_name: menuName,
-                        location,
-                        position,
-                        parent_id: parentId,
-                    }));
-                    submit(create(), {
-                        preserveScroll: true,
-                        onStart: () => onSaving(true),
-                        onFinish: () => onSaving(false),
-                        onSuccess: onRemove,
-                    });
-                }}
-            >
-                <div className="min-w-32 flex-1">
-                    <Input
-                        type="text"
-                        aria-label="Text"
-                        aria-invalid={Boolean(errors.text)}
-                        placeholder="Text"
-                        value={data.text}
-                        onChange={(event) =>
-                            setData('text', event.target.value)
-                        }
-                        required
-                    />
-                    {errors.text && <p role="alert">{errors.text}</p>}
-                </div>
-                <div className="min-w-32 flex-1">
-                    <Input
-                        type="text"
-                        aria-label="Href"
-                        aria-invalid={Boolean(errors.href)}
-                        placeholder="Href"
-                        value={data.href}
-                        onChange={(event) =>
-                            setData('href', event.target.value)
-                        }
-                        required
-                    />
-                    {errors.href && <p role="alert">{errors.href}</p>}
-                </div>
-                <Button type="submit" size="sm" disabled={saving}>
-                    Save
-                </Button>
-                <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={processing}
-                    onClick={onRemove}
+                        transform((fields): CreateMenuItemData => ({
+                            ...fields,
+                            menu_name: menuName,
+                            location,
+                            position,
+                            parent_id: parentId,
+                        }));
+                        submit(create(), {
+                            preserveScroll: true,
+                            onStart: () => onSaving(true),
+                            onFinish: () => onSaving(false),
+                            onSuccess: onRemove,
+                        });
+                    }}
                 >
-                    Cancel
-                </Button>
-            </form>
-        </li>
+                    <div className="min-w-32 flex-1">
+                        <Input
+                            type="text"
+                            aria-label="Text"
+                            aria-invalid={Boolean(errors.text)}
+                            placeholder="Text"
+                            value={data.text}
+                            onChange={(event) =>
+                                setData('text', event.target.value)
+                            }
+                            required
+                        />
+                        {errors.text && <p role="alert">{errors.text}</p>}
+                    </div>
+                    <div className="min-w-32 flex-1">
+                        <Input
+                            type="text"
+                            aria-label="Href"
+                            aria-invalid={Boolean(errors.href)}
+                            placeholder="Href"
+                            value={data.href}
+                            onChange={(event) =>
+                                setData('href', event.target.value)
+                            }
+                            required
+                        />
+                        {errors.href && <p role="alert">{errors.href}</p>}
+                    </div>
+                    <div className="ml-auto flex shrink-0 gap-2">
+                        <Button type="submit" size="sm" disabled={saving}>
+                            Save
+                        </Button>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={processing}
+                            onClick={onRemove}
+                        >
+                            Cancel
+                        </Button>
+                    </div>
+                </form>
+            </td>
+        </tr>
     );
 }
 
 const Navigation: FC<NavigationProps> = ({ menuLocations, menus }) => {
     const [dragPreview, setDragPreview] = useState<DragPreview | null>(null);
-    const [orders, setOrders] = useState<Record<string, number[]>>({});
+    const [pendingOrder, setPendingOrder] = useState<MenuOrder | null>(null);
     const nextDraftId = useRef(0);
     const [drafts, setDrafts] = useState<Record<string, number[]>>({});
     const [openParentId, setOpenParentId] = useState<number | null>(null);
     const [saving, setSaving] = useState(false);
+
+    function saveOrder(group: string, order: number[]) {
+        if (saving) {
+            return;
+        }
+
+        router.visit(reorder(), {
+            data: {
+                items: order.map((id, index) => ({ id, position: index + 1 })),
+            },
+            preserveScroll: true,
+            preserveState: true,
+            onStart: () => {
+                setSaving(true);
+                setPendingOrder({ group, order });
+            },
+            onFinish: () => {
+                setSaving(false);
+                setPendingOrder(null);
+            },
+            onError: (errors) => {
+                toast.error(
+                    typeof errors.items === 'string'
+                        ? errors.items
+                        : 'Could not save the menu order.',
+                );
+            },
+        });
+    }
+
+    function deleteItem(item: NavigationMenuItem, childGroup: string) {
+        router.visit(destroy(item.id), {
+            preserveScroll: true,
+            preserveState: true,
+            onStart: () => setSaving(true),
+            onFinish: () => setSaving(false),
+            onSuccess: () => {
+                setOpenParentId((current) =>
+                    current === item.id ? null : current,
+                );
+                setDrafts((current) => ({ ...current, [childGroup]: [] }));
+            },
+            onError: () => {
+                toast.error('Could not delete the menu item.');
+            },
+        });
+    }
 
     function addDraft(group: string) {
         const id = nextDraftId.current++;
@@ -197,30 +409,31 @@ const Navigation: FC<NavigationProps> = ({ menuLocations, menus }) => {
         itemId: number,
         rows: MainMenuItem[],
     ) {
-        const row = event.currentTarget.closest('li');
+        const row = event.currentTarget.closest('tr');
+        const body = row?.parentElement;
 
-        const list = row?.parentElement;
-
-        if (!row || !list) {
+        if (saving || !row || !body) {
             event.preventDefault();
 
             return;
         }
 
         const bounds = row.getBoundingClientRect();
-        const image = document.createElement('ul');
-        image.className = 'flex flex-col rounded-md bg-background shadow-lg';
-        const rowImage = row.cloneNode(true) as HTMLLIElement;
-        rowImage.classList.remove('ml-8');
-        image.append(rowImage);
+        const image = document.createElement('table');
+        image.className = '@container block rounded-md bg-background shadow-lg';
+        const imageBody = image.createTBody();
+        imageBody.className = 'flex flex-col';
+        const rowImage = row.cloneNode(true) as HTMLTableRowElement;
+        rowImage.classList.remove('ml-4');
+        imageBody.append(rowImage);
 
-        for (const child of list.children) {
+        for (const child of body.children) {
             if (
-                child instanceof HTMLLIElement &&
+                child instanceof HTMLTableRowElement &&
                 !child.hidden &&
                 child.dataset.parentId === String(itemId)
             ) {
-                image.append(child.cloneNode(true));
+                imageBody.append(child.cloneNode(true));
             }
         }
 
@@ -244,11 +457,18 @@ const Navigation: FC<NavigationProps> = ({ menuLocations, menus }) => {
             event.clientY - bounds.top,
         );
         requestAnimationFrame(() => image.remove());
-        setDragPreview({ group, itemId, order: rows.map(({ id }) => id) });
+        const order = rows.map(({ id }) => id);
+
+        setDragPreview({
+            group,
+            itemId,
+            order,
+            originalIndex: order.indexOf(itemId),
+        });
     }
 
     function previewDrop(
-        event: DragEvent<HTMLLIElement>,
+        event: DragEvent<HTMLTableRowElement>,
         group: string,
         target: number,
     ) {
@@ -291,17 +511,17 @@ const Navigation: FC<NavigationProps> = ({ menuLocations, menus }) => {
 
         order.splice(from, 1);
         order.splice(to, 0, source);
-        setOrders((current) => ({ ...current, [group]: order }));
+        saveOrder(group, order);
     }
 
     return (
-        <div className="p-6">
+        <div className="p-4">
             <Head title="Navigation" />
             <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
                 <h1 className="text-2xl font-semibold">Navigation</h1>
             </div>
 
-            <div className="space-y-6 overflow-x-auto">
+            <div className="space-y-6">
                 {menuLocations.map((location) => (
                     <section key={location} className="space-y-3">
                         <h2 className="text-xl font-semibold capitalize">
@@ -322,7 +542,9 @@ const Navigation: FC<NavigationProps> = ({ menuLocations, menus }) => {
                                 const order =
                                     live && dragPreview?.group === group
                                         ? dragPreview.order
-                                        : orders[group];
+                                        : pendingOrder?.group === group
+                                          ? pendingOrder.order
+                                          : undefined;
                                 const positions = new Map(
                                     order?.map((id, index) => [id, index]),
                                 );
@@ -376,8 +598,51 @@ const Navigation: FC<NavigationProps> = ({ menuLocations, menus }) => {
                             );
 
                             return (
-                                <div key={name}>
-                                    <ul
+                                <table
+                                    key={name}
+                                    role="table"
+                                    aria-label={`${location} ${name} menu`}
+                                    className="@container block w-full"
+                                >
+                                    <thead role="rowgroup" className="block">
+                                        <tr
+                                            role="row"
+                                            className={cn(
+                                                'grid border-b py-2 text-sm',
+                                                menuColumns,
+                                            )}
+                                        >
+                                            <td role="cell" />
+                                            <th
+                                                role="columnheader"
+                                                scope="col"
+                                                className="text-center font-medium"
+                                            >
+                                                Active
+                                            </th>
+                                            <th
+                                                role="columnheader"
+                                                scope="col"
+                                                className="text-left font-medium"
+                                            >
+                                                Name
+                                            </th>
+                                            <th
+                                                role="columnheader"
+                                                scope="col"
+                                                className="text-left font-medium"
+                                            >
+                                                Path
+                                            </th>
+                                            <td role="cell" />
+                                            <td
+                                                role="cell"
+                                                className="absolute @min-[36rem]:static"
+                                            />
+                                        </tr>
+                                    </thead>
+                                    <tbody
+                                        role="rowgroup"
                                         className="flex flex-col"
                                         onDrop={(event) => {
                                             if (!dragPreview || !previewing) {
@@ -385,11 +650,20 @@ const Navigation: FC<NavigationProps> = ({ menuLocations, menus }) => {
                                             }
 
                                             event.preventDefault();
-                                            setOrders((current) => ({
-                                                ...current,
-                                                [dragPreview.group]:
-                                                    dragPreview.order,
-                                            }));
+                                            const {
+                                                group,
+                                                itemId,
+                                                order,
+                                                originalIndex,
+                                            } = dragPreview;
+
+                                            if (
+                                                order.indexOf(itemId) !==
+                                                originalIndex
+                                            ) {
+                                                saveOrder(group, order);
+                                            }
+
                                             setDragPreview(null);
                                         }}
                                     >
@@ -428,6 +702,16 @@ const Navigation: FC<NavigationProps> = ({ menuLocations, menus }) => {
                                                       children.length;
                                             const expanded =
                                                 openParentId === item.id;
+                                            const insideExpandedGroup =
+                                                item.parent_id === openParentId;
+                                            const hasVisibleChildren =
+                                                expanded &&
+                                                (childCount > 0 ||
+                                                    Boolean(
+                                                        drafts[
+                                                            `${menu}:${item.id}`
+                                                        ]?.length,
+                                                    ));
                                             const hidden =
                                                 isChild &&
                                                 topLevelIds.has(
@@ -436,14 +720,25 @@ const Navigation: FC<NavigationProps> = ({ menuLocations, menus }) => {
                                                 openParentId !== item.parent_id;
 
                                             return [
-                                                <li
+                                                <tr
                                                     key={item.id}
+                                                    role="row"
                                                     className={cn(
-                                                        'flex-wrap items-center justify-between gap-2 border-b py-2',
+                                                        menuColumns,
+                                                        'py-2',
+                                                        (expanded ||
+                                                            insideExpandedGroup) &&
+                                                            expandedGroupTint,
+                                                        expanded &&
+                                                            'rounded-t-md',
+                                                        !hasVisibleChildren &&
+                                                            'border-b',
                                                         hidden
                                                             ? 'hidden'
-                                                            : 'flex',
-                                                        isChild && 'ml-8',
+                                                            : 'grid',
+                                                        isChild &&
+                                                            !insideExpandedGroup &&
+                                                            'ml-4 [--menu-controls:1.5rem]',
                                                     )}
                                                     hidden={hidden}
                                                     data-parent-id={
@@ -467,122 +762,164 @@ const Navigation: FC<NavigationProps> = ({ menuLocations, menus }) => {
                                                         );
                                                     }}
                                                 >
-                                                    <Button
-                                                        type="button"
-                                                        variant="ghost"
-                                                        size="icon"
-                                                        className="cursor-grab active:cursor-grabbing"
-                                                        aria-label={`Reorder ${item.text}`}
-                                                        aria-keyshortcuts="ArrowUp ArrowDown"
-                                                        draggable
-                                                        onDragStart={(
-                                                            event,
-                                                        ) => {
-                                                            startDrag(
-                                                                event,
-                                                                group,
-                                                                item.id,
-                                                                siblingRows,
-                                                            );
-                                                        }}
-                                                        onDragEnd={() => {
-                                                            setDragPreview(
-                                                                null,
-                                                            );
-                                                        }}
-                                                        onKeyDown={(event) => {
-                                                            if (
-                                                                event.key !==
-                                                                    'ArrowUp' &&
-                                                                event.key !==
-                                                                    'ArrowDown'
-                                                            ) {
-                                                                return;
-                                                            }
-
-                                                            event.preventDefault();
-                                                            const target =
-                                                                siblingRows[
-                                                                    index +
-                                                                        (event.key ===
-                                                                        'ArrowUp'
-                                                                            ? -1
-                                                                            : 1)
-                                                                ];
-
-                                                            if (target) {
-                                                                moveItem(
-                                                                    group,
-                                                                    siblingRows,
-                                                                    item.id,
-                                                                    target.id,
-                                                                );
-                                                            }
-                                                        }}
+                                                    <td
+                                                        role="cell"
+                                                        className={cn(
+                                                            'flex items-center',
+                                                            insideExpandedGroup &&
+                                                                'pl-4',
+                                                        )}
                                                     >
-                                                        <GripVertical aria-hidden="true" />
-                                                    </Button>
-                                                    {!isChild && (
                                                         <Button
                                                             type="button"
                                                             variant="ghost"
                                                             size="icon"
-                                                            aria-label={`Children of ${item.text}`}
-                                                            aria-expanded={
-                                                                expanded
-                                                            }
-                                                            onClick={() =>
-                                                                setOpenParentId(
-                                                                    (
-                                                                        current,
-                                                                    ) =>
-                                                                        current ===
-                                                                        item.id
-                                                                            ? null
-                                                                            : item.id,
-                                                                )
-                                                            }
+                                                            className="size-5 h-6 cursor-grab active:cursor-grabbing"
+                                                            aria-label={`Reorder ${item.text}`}
+                                                            aria-keyshortcuts="ArrowUp ArrowDown"
+                                                            draggable={!saving}
+                                                            onDragStart={(
+                                                                event,
+                                                            ) => {
+                                                                startDrag(
+                                                                    event,
+                                                                    group,
+                                                                    item.id,
+                                                                    siblingRows,
+                                                                );
+                                                            }}
+                                                            onDragEnd={() => {
+                                                                setDragPreview(
+                                                                    null,
+                                                                );
+                                                            }}
+                                                            onKeyDown={(
+                                                                event,
+                                                            ) => {
+                                                                if (
+                                                                    event.key !==
+                                                                        'ArrowUp' &&
+                                                                    event.key !==
+                                                                        'ArrowDown'
+                                                                ) {
+                                                                    return;
+                                                                }
+
+                                                                event.preventDefault();
+                                                                const target =
+                                                                    siblingRows[
+                                                                        index +
+                                                                            (event.key ===
+                                                                            'ArrowUp'
+                                                                                ? -1
+                                                                                : 1)
+                                                                    ];
+
+                                                                if (target) {
+                                                                    moveItem(
+                                                                        group,
+                                                                        siblingRows,
+                                                                        item.id,
+                                                                        target.id,
+                                                                    );
+                                                                }
+                                                            }}
                                                         >
-                                                            {expanded ? (
-                                                                <ChevronDown aria-hidden="true" />
-                                                            ) : (
-                                                                <ChevronRight aria-hidden="true" />
-                                                            )}
+                                                            <GripVertical aria-hidden="true" />
                                                         </Button>
-                                                    )}
-                                                    <div className="min-w-0 flex-1">
-                                                        <span>{item.text}</span>
-                                                        <span className="ml-3 text-sm text-muted-foreground">
-                                                            {item.href}
-                                                        </span>
-                                                    </div>
-                                                    <div className="ml-auto flex items-center gap-2">
                                                         {!isChild && (
-                                                            <span className="text-sm whitespace-nowrap text-muted-foreground">
-                                                                {childCount ===
-                                                                1
-                                                                    ? '(1 child)'
-                                                                    : `(${childCount} children)`}
-                                                            </span>
+                                                            <Button
+                                                                type="button"
+                                                                variant="ghost"
+                                                                size="icon"
+                                                                className="size-5 h-6"
+                                                                aria-label={`Children of ${item.text}`}
+                                                                aria-expanded={
+                                                                    expanded
+                                                                }
+                                                                onClick={() =>
+                                                                    setOpenParentId(
+                                                                        (
+                                                                            current,
+                                                                        ) =>
+                                                                            current ===
+                                                                            item.id
+                                                                                ? null
+                                                                                : item.id,
+                                                                    )
+                                                                }
+                                                            >
+                                                                {expanded ? (
+                                                                    <ChevronDown aria-hidden="true" />
+                                                                ) : (
+                                                                    <ChevronRight aria-hidden="true" />
+                                                                )}
+                                                            </Button>
                                                         )}
-                                                        <Button
-                                                            type="button"
-                                                            variant="outline"
-                                                            size="sm"
-                                                            disabled
-                                                        >
-                                                            Edit
-                                                        </Button>
-                                                        <Button
-                                                            type="button"
-                                                            variant="destructive"
-                                                            size="sm"
-                                                            disabled
-                                                        >
-                                                            Delete
-                                                        </Button>
-                                                    </div>
-                                                </li>,
+                                                    </td>
+                                                    <td
+                                                        role="cell"
+                                                        className="flex justify-center"
+                                                    >
+                                                        <Checkbox
+                                                            aria-label={`Active status for ${item.text}`}
+                                                            checked={
+                                                                item.is_active
+                                                            }
+                                                            disabled={saving}
+                                                            onCheckedChange={(
+                                                                checked,
+                                                            ) => {
+                                                                router.visit(
+                                                                    updateStatus(
+                                                                        item.id,
+                                                                    ),
+                                                                    {
+                                                                        data: {
+                                                                            is_active:
+                                                                                checked ===
+                                                                                true,
+                                                                        },
+                                                                        preserveScroll: true,
+                                                                        preserveState: true,
+                                                                        onStart:
+                                                                            () =>
+                                                                                setSaving(
+                                                                                    true,
+                                                                                ),
+                                                                        onFinish:
+                                                                            () =>
+                                                                                setSaving(
+                                                                                    false,
+                                                                                ),
+                                                                        onError:
+                                                                            () => {
+                                                                                toast.error(
+                                                                                    'Could not update menu item status.',
+                                                                                );
+                                                                            },
+                                                                    },
+                                                                );
+                                                            }}
+                                                        />
+                                                    </td>
+                                                    <MenuItemCells
+                                                        item={item}
+                                                        childCount={
+                                                            isChild
+                                                                ? null
+                                                                : childCount
+                                                        }
+                                                        saving={saving}
+                                                        onSaving={setSaving}
+                                                        onDelete={() =>
+                                                            deleteItem(
+                                                                item,
+                                                                `${menu}:${item.id}`,
+                                                            )
+                                                        }
+                                                    />
+                                                </tr>,
                                                 endsChildList && (
                                                     <Fragment
                                                         key={`child-controls-${parentId}`}
@@ -594,8 +931,12 @@ const Navigation: FC<NavigationProps> = ({ menuLocations, menus }) => {
                                                             children,
                                                             childControlsOrder,
                                                         )}
-                                                        <li
-                                                            className="ml-8 border-b py-2"
+                                                        <tr
+                                                            role="row"
+                                                            className={cn(
+                                                                expandedGroupTint,
+                                                                'rounded-b-md border-b py-2 pl-4',
+                                                            )}
                                                             hidden={
                                                                 openParentId !==
                                                                 parentId
@@ -609,19 +950,25 @@ const Navigation: FC<NavigationProps> = ({ menuLocations, menus }) => {
                                                                         : undefined,
                                                             }}
                                                         >
-                                                            <Button
-                                                                type="button"
-                                                                variant="outline"
-                                                                size="sm"
-                                                                onClick={() =>
-                                                                    addDraft(
-                                                                        `${menu}:${parentId}`,
-                                                                    )
-                                                                }
+                                                            <td
+                                                                role="cell"
+                                                                colSpan={6}
+                                                                className="block"
                                                             >
-                                                                Add Child
-                                                            </Button>
-                                                        </li>
+                                                                <Button
+                                                                    type="button"
+                                                                    variant="outline"
+                                                                    size="sm"
+                                                                    onClick={() =>
+                                                                        addDraft(
+                                                                            `${menu}:${parentId}`,
+                                                                        )
+                                                                    }
+                                                                >
+                                                                    Add Child
+                                                                </Button>
+                                                            </td>
+                                                        </tr>
                                                     </Fragment>
                                                 ),
                                             ];
@@ -636,8 +983,8 @@ const Navigation: FC<NavigationProps> = ({ menuLocations, menus }) => {
                                                     ? rows.length
                                                     : undefined,
                                             )}
-                                    </ul>
-                                </div>
+                                    </tbody>
+                                </table>
                             );
                         })}
 

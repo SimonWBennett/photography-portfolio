@@ -61,4 +61,19 @@ Route::get('navigation', [NavigationController::class, 'index'])
 Route::post('navigation', [NavigationController::class, 'create'])
     ->name('navigation.create');
 
+Route::patch('navigation/order', [NavigationController::class, 'reorder'])
+    ->name('navigation.reorder');
+
+Route::patch('navigation/{menuItem}/status', [NavigationController::class, 'updateStatus'])
+    ->whereNumber('menuItem')
+    ->name('navigation.updateStatus');
+
+Route::patch('navigation/{menuItem}', [NavigationController::class, 'update'])
+    ->whereNumber('menuItem')
+    ->name('navigation.update');
+
+Route::delete('navigation/{menuItem}', [NavigationController::class, 'destroy'])
+    ->whereNumber('menuItem')
+    ->name('navigation.destroy');
+
 require __DIR__.'/settings.php';
