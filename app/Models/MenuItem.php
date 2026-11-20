@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Model;
     'text',
     'href',
     'position',
+    'parent_id',
     'is_active',
 ])]
 
@@ -29,6 +30,7 @@ class MenuItem extends Model
         return [
             'location' => MenuLocation::class,
             'is_active' => 'boolean',
+            'parent_id' => 'integer',
         ];
     }
 

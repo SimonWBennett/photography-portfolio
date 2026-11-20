@@ -34,7 +34,7 @@ class BuildAdminMenu extends Command
                     'text' => $metadata['label'],
                     'parent' => $metadata['parent'] ?? 'top-level',
                     'order' => $metadata['order'],
-                    'href' => route($route->getName()),
+                    'href' => route($route->getName(), absolute: false),
                 ];
             })
             ->filter(fn ($route) => $route !== null)

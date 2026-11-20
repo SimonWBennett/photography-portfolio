@@ -2,7 +2,7 @@
 
 namespace App\Http\Middleware;
 
-use App\Actions\General\GetMenu;
+use App\Actions\General\GetMenuAction;
 use App\Enums\MenuLocation;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
@@ -10,7 +10,7 @@ use Inertia\Middleware;
 class HandleInertiaRequests extends Middleware
 {
     public function __construct(
-        private readonly GetMenu $getMenu
+        private readonly GetMenuAction $getMenu
     ) {}
 
     /**

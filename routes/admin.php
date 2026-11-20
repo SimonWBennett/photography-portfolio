@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\ImageController;
+use App\Http\Controllers\Admin\NavigationController;
 use Illuminate\Support\Facades\Route;
 
 Route::inertia('/', 'admin/home')
@@ -48,13 +49,16 @@ Route::put('photos/{image}', [ImageController::class, 'update'])
     ->whereNumber('image')
     ->name('photos.update');
 
-// Route::get('settings', fn () => 'Settings')
-//    ->name('settings')
-//    ->setMetadata([
-//        'key' => 'settings',
-//        'label' => 'Settings',
-//        'parent' => null,
-//        'order' => 30,
-//    ]);
+Route::get('navigation', [NavigationController::class, 'index'])
+    ->name('navigation')
+    ->setMetadata([
+        'key' => 'navigation',
+        'label' => 'Navigation',
+        'parent' => null,
+        'order' => 30,
+    ]);
+
+Route::post('navigation', [NavigationController::class, 'create'])
+    ->name('navigation.create');
 
 require __DIR__.'/settings.php';
