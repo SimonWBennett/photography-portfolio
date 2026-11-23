@@ -9,7 +9,12 @@ export type MainMenuItem = {
     href: string;
 };
 
+export type MainMenu = Record<
+    number,
+    MainMenuItem & { position: number; children: MainMenu }
+>;
+
 export type SiteConfig = {
     logo: SiteLogo;
-    mainNavigation: MainMenuItem[];
+    mainNavigation: MainMenu;
 };
