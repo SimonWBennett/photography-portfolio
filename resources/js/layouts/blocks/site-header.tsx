@@ -1,4 +1,5 @@
 import { Link } from '@inertiajs/react';
+import { ChevronDownIcon } from 'lucide-react';
 import type { MainMenu, SiteLogo } from '@/types/site';
 
 type SiteHeaderProps = {
@@ -9,18 +10,31 @@ type SiteHeaderProps = {
 function MenuItems({ menu }: { menu: MainMenu }) {
     return Object.values(menu)
         .sort((first, second) => first.position - second.position)
-        .map((item) => (
-            <li key={item.id} className="relative">
-                <Link href={item.href} className="text-sm font-medium">
-                    {item.text}
-                </Link>
-                {Object.keys(item.children).length > 0 && (
-                    <ul className="absolute top-full left-0 z-10 hidden min-w-max rounded-md border bg-background p-2 shadow-md">
-                        <MenuItems menu={item.children} />
-                    </ul>
-                )}
-            </li>
-        ));
+        .map((item) => {
+            const hasChildren = Object.keys(item.children).length > 0;
+
+            return (
+                <li key={item.id} className="relative">
+                    <Link
+                        href={item.href}
+                        className="inline-flex items-center gap-1 text-sm font-medium"
+                    >
+                        {item.text}
+                        {hasChildren && (
+                            <ChevronDownIcon
+                                aria-hidden="true"
+                                className="size-3"
+                            />
+                        )}
+                    </Link>
+                    {hasChildren && (
+                        <ul className="pointer-events-none invisible absolute top-full left-0 z-10 min-w-max rounded-md border bg-background p-2 opacity-0 shadow-md transition-[opacity,visibility] duration-150 motion-reduce:transition-none">
+                            <MenuItems menu={item.children} />
+                        </ul>
+                    )}
+                </li>
+            );
+        });
 }
 
 export default function SiteHeader({ logo, mainMenu }: SiteHeaderProps) {
@@ -37,7 +51,7 @@ export default function SiteHeader({ logo, mainMenu }: SiteHeaderProps) {
 
                 <nav
                     aria-label="Main Menu"
-                    className="ml-auto [&_li:focus-within>ul]:block [&_li:hover>ul]:block [&_ul_ul_ul]:top-0 [&_ul_ul_ul]:left-full"
+                    className="ml-auto [&_li:is(:hover,:focus-within)>ul]:pointer-events-auto [&_li:is(:hover,:focus-within)>ul]:visible [&_li:is(:hover,:focus-within)>ul]:opacity-100 [&_ul_ul_ul]:top-0 [&_ul_ul_ul]:left-full"
                 >
                     <ul className="flex flex-wrap items-center justify-center gap-x-8 gap-y-2">
                         <MenuItems menu={mainMenu} />

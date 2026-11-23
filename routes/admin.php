@@ -49,6 +49,15 @@ Route::put('photos/{image}', [ImageController::class, 'update'])
     ->whereNumber('image')
     ->name('photos.update');
 
+Route::inertia('photo-books', 'admin/photo-books/index')
+    ->name('photo-books.index')
+    ->setMetadata([
+        'key' => 'photo-books',
+        'label' => 'Photo Books',
+        'parent' => null,
+        'order' => 25,
+    ]);
+
 Route::get('navigation', [NavigationController::class, 'index'])
     ->name('navigation')
     ->setMetadata([
