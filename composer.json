@@ -18,7 +18,8 @@
         "laravel/tinker": "^3.0",
         "laravel/wayfinder": "^0.1.14",
         "spatie/laravel-medialibrary": "^11.23",
-        "ext-exif": "*"
+        "ext-exif": "*",
+        "ext-http": "*"
     },
     "require-dev": {
         "fakerphp/faker": "^1.24",

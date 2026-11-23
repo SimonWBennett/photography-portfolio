@@ -13,6 +13,7 @@ class PhotoBook extends Model
 
     protected $fillable = [
         'title',
+        'slug',
         'description',
         'cover_image_id',
     ];

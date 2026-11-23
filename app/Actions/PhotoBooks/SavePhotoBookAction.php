@@ -1,0 +1,34 @@
+<?php
+
+namespace App\Actions\PhotoBooks;
+
+use App\Models\PhotoBook;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+class SavePhotoBookAction
+{
+    /**
+     * @param  array{title: string, slug: string, description: string, image_ids: list<int|string>, cover_image_id?: int|string|null}  $data
+     */
+    public function handle(array $data): void
+    {
+        DB::transaction(function () use ($data): void {
+            try {
+                $photoBook = PhotoBook::create([
+                    'title' => $data['title'],
+                    'slug' => $data['slug'],
+                    'description' => $data['description'],
+                    'cover_image_id' => $data['cover_image_id'] ?? null,
+                ]);
+            } catch (UniqueConstraintViolationException) {
+                throw ValidationException::withMessages([
+                    'slug' => 'A photo book already uses the slug generated from this title.',
+                ]);
+            }
+
+            $photoBook->images()->attach($data['image_ids']);
+        });
+    }
+}

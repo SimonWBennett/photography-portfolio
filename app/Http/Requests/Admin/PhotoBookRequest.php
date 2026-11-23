@@ -1,0 +1,48 @@
+<?php
+
+namespace App\Http\Requests\Admin;
+
+use Illuminate\Contracts\Validation\ValidationRule;
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
+
+abstract class PhotoBookRequest extends FormRequest
+{
+    /** @return array<string, ValidationRule|array<mixed>|string> */
+    public function rules(): array
+    {
+        return [
+            'title' => ['required', 'string', 'max:255'],
+            'description' => ['required', 'string'],
+            'image_ids' => ['present', 'array', 'list'],
+            'image_ids.*' => [
+                'bail',
+                'required',
+                'integer',
+                'distinct',
+                Rule::exists('images', 'id')->withoutTrashed(),
+            ],
+            'cover_image_id' => ['nullable', 'integer'],
+        ];
+    }
+
+    /** @return array<int, \Closure(Validator): void> */
+    public function after(): array
+    {
+        return [
+            function (Validator $validator): void {
+                if ($validator->errors()->isNotEmpty()) {
+                    return;
+                }
+
+                $data = $validator->validated();
+                $coverImageId = $data['cover_image_id'] ?? null;
+
+                if ($coverImageId !== null && ! in_array($coverImageId, $data['image_ids'])) {
+                    $validator->errors()->add('cover_image_id', 'The cover image must be one of the selected images.');
+                }
+            },
+        ];
+    }
+}
