@@ -31,7 +31,7 @@ class ProfileController extends Controller
      */
     public function update(ProfileUpdateRequest $request, UpdateProfileAction $updateProfile): RedirectResponse
     {
-        $updateProfile->handle($request->user(), $request->validated());
+        $updateProfile->handle($request->profileUser(), $request->profileData());
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Profile updated.')]);
 
