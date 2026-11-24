@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Requests\Admin;
+namespace App\Http\Requests\Admin\Images;
 
 class UpdateImageRequest extends StoreImageRequest
 {

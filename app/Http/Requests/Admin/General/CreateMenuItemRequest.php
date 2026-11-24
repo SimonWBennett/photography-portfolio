@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Requests\Admin;
+namespace App\Http\Requests\Admin\General;
 
 use App\Enums\MenuLocation;
 use Illuminate\Contracts\Validation\ValidationRule;
