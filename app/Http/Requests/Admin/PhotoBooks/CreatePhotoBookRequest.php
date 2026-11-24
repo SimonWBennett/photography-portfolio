@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Requests\Admin;
+namespace App\Http\Requests\Admin\PhotoBooks;
 
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Support\Str;
@@ -19,6 +19,8 @@ class CreatePhotoBookRequest extends PhotoBookRequest
 
     protected function prepareForValidation(): void
     {
+        parent::prepareForValidation();
+
         $title = $this->input('title');
         $slug = is_string($title) ? Str::slug($title, dictionary: ['@' => 'at', '&' => 'and']) : '';
 

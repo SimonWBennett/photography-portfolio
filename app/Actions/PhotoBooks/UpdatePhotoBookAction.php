@@ -7,6 +7,8 @@ use Illuminate\Support\Facades\DB;
 
 class UpdatePhotoBookAction
 {
+    public function __construct(private ValidatePhotoBookImagesAction $validateImages) {}
+
     /**
      * @param  array{title: string, description: string, image_ids: list<int|string>, cover_image_id?: int|string|null}  $data
      */
@@ -15,13 +17,15 @@ class UpdatePhotoBookAction
         DB::transaction(function () use ($slug, $data): void {
             $photoBook = PhotoBook::query()->where('slug', $slug)->lockForUpdate()->firstOrFail();
 
+            $selection = $this->validateImages->handle($data['image_ids'], $data['cover_image_id'] ?? null);
+
             $photoBook->update([
                 'title' => $data['title'],
                 'description' => $data['description'],
-                'cover_image_id' => $data['cover_image_id'] ?? null,
+                'cover_image_id' => $selection['cover'],
             ]);
 
-            $photoBook->images()->sync($data['image_ids']);
+            $photoBook->images()->sync($selection['ids']);
         });
     }
 }

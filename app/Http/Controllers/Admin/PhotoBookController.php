@@ -8,8 +8,9 @@ use App\Actions\PhotoBooks\GetPhotoBooksAction;
 use App\Actions\PhotoBooks\SavePhotoBookAction;
 use App\Actions\PhotoBooks\UpdatePhotoBookAction;
 use App\Http\Controllers\Controller;
-use App\Http\Requests\Admin\CreatePhotoBookRequest;
-use App\Http\Requests\Admin\UpdatePhotoBookRequest;
+use App\Http\Requests\Admin\PhotoBooks\CreatePhotoBookRequest;
+use App\Http\Requests\Admin\PhotoBooks\EditPhotoBookRequest;
+use App\Http\Requests\Admin\PhotoBooks\UpdatePhotoBookRequest;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -25,9 +26,9 @@ class PhotoBookController extends Controller
         ]);
     }
 
-    public function create(): Response
+    public function create(GetImagesAction $getImages): Response
     {
-        $images = GetImagesAction::getAllImages();
+        $images = $getImages->getAllImages();
 
         return Inertia::render(
             'admin/photobooks/create',
@@ -44,12 +45,14 @@ class PhotoBookController extends Controller
         return to_route('admin.photo-books.index');
     }
 
-    public function edit(string $slug, GetPhotoBookAction $getPhotoBook): Response
+    public function edit(EditPhotoBookRequest $request, GetPhotoBookAction $getPhotoBook, GetImagesAction $getImages): Response
     {
+        $slug = $request->validated('slug');
+
         return Inertia::render('admin/photobooks/edit', [
             'photoBook' => $getPhotoBook->handle($slug),
             'slug' => $slug,
-            'images' => GetImagesAction::getAllImages(),
+            'images' => $getImages->getAllImages(),
             'saveUrl' => route('admin.photo-books.update', ['slug' => $slug], absolute: false),
         ]);
     }

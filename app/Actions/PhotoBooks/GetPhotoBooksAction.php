@@ -12,11 +12,12 @@ class GetPhotoBooksAction
         $photoBooks = PhotoBook::query()
             ->with('coverImage.media')
             ->withCount('images')
+            ->withExists(['images as has_selected_cover' => fn ($query) => $query->whereColumn('images.id', 'photo_books.cover_image_id')])
             ->get();
 
         $items = [];
         foreach ($photoBooks as $photoBook) {
-            $cover = $photoBook->coverImage;
+            $cover = $photoBook->getAttribute('has_selected_cover') ? $photoBook->coverImage : null;
             $media = $cover?->getFirstMedia('images');
 
             $items[] = [

@@ -9,18 +9,22 @@ use Illuminate\Validation\ValidationException;
 
 class SavePhotoBookAction
 {
+    public function __construct(private ValidatePhotoBookImagesAction $validateImages) {}
+
     /**
      * @param  array{title: string, slug: string, description: string, image_ids: list<int|string>, cover_image_id?: int|string|null}  $data
      */
     public function handle(array $data): void
     {
         DB::transaction(function () use ($data): void {
+            $selection = $this->validateImages->handle($data['image_ids'], $data['cover_image_id'] ?? null);
+
             try {
                 $photoBook = PhotoBook::create([
                     'title' => $data['title'],
                     'slug' => $data['slug'],
                     'description' => $data['description'],
-                    'cover_image_id' => $data['cover_image_id'] ?? null,
+                    'cover_image_id' => $selection['cover'],
                 ]);
             } catch (UniqueConstraintViolationException) {
                 throw ValidationException::withMessages([
@@ -28,7 +32,7 @@ class SavePhotoBookAction
                 ]);
             }
 
-            $photoBook->images()->attach($data['image_ids']);
+            $photoBook->images()->attach($selection['ids']);
         });
     }
 }
