@@ -3,8 +3,10 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Actions\NavigationAdmin\CreateMenuItemAction;
+use App\Actions\NavigationAdmin\DeleteMenuItemAction;
 use App\Actions\NavigationAdmin\GetAllMenusAction;
 use App\Actions\NavigationAdmin\ReorderMenuItemsAction;
+use App\Actions\NavigationAdmin\UpdateMenuItemAction;
 use App\Enums\MenuLocation;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\General\CreateMenuItemRequest;
@@ -12,7 +14,6 @@ use App\Http\Requests\Admin\General\ReorderMenuItemsRequest;
 use App\Http\Requests\Admin\General\UpdateMenuItemRequest;
 use App\Models\MenuItem;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -47,28 +48,23 @@ class NavigationController extends Controller
         return to_route('admin.navigation');
     }
 
-    public function update(UpdateMenuItemRequest $request, MenuItem $menuItem): RedirectResponse
+    public function update(UpdateMenuItemRequest $request, MenuItem $menuItem, UpdateMenuItemAction $updateMenuItem): RedirectResponse
     {
-        $menuItem->update($request->safe()->only(['text', 'href']));
+        $updateMenuItem->handle($menuItem, $request->safe()->only(['text', 'href']));
 
         return to_route('admin.navigation');
     }
 
-    public function updateStatus(UpdateMenuItemRequest $request, MenuItem $menuItem): RedirectResponse
+    public function updateStatus(UpdateMenuItemRequest $request, MenuItem $menuItem, UpdateMenuItemAction $updateMenuItem): RedirectResponse
     {
-        $menuItem->update(['is_active' => (bool) $request->validated('is_active')]);
+        $updateMenuItem->handle($menuItem, ['is_active' => (bool) $request->validated('is_active')]);
 
         return to_route('admin.navigation');
     }
 
-    public function destroy(MenuItem $menuItem): RedirectResponse
+    public function destroy(MenuItem $menuItem, DeleteMenuItemAction $deleteMenuItem): RedirectResponse
     {
-        DB::transaction(function () use ($menuItem) {
-            $item = MenuItem::query()->lockForUpdate()->findOrFail($menuItem->id);
-
-            MenuItem::query()->where('parent_id', $item->id)->delete();
-            $item->delete();
-        }, 3);
+        $deleteMenuItem->handle($menuItem);
 
         return to_route('admin.navigation');
     }

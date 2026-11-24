@@ -10,7 +10,7 @@ final class GetImagesAction
     /**
      * @return list<array{id: int, title: string, status: value-of<ImageStatus>, thumbnail: string|null, url: string|null, alt_text: string|null, caption: string|null}>
      */
-    public static function getAllImages(): array
+    public function getAllImages(): array
     {
         $images = Image::query()
             ->with('media')
@@ -41,7 +41,7 @@ final class GetImagesAction
     /**
      * @return array{id: int, title: string, alt_text: string|null, caption: string|null, url: string|null}
      */
-    public static function getImageForEdit(Image $image): array
+    public function getImageForEdit(Image $image): array
     {
         $image->loadMissing('media');
 

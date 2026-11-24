@@ -20,7 +20,7 @@ class ImageController extends Controller
 {
     public function index(IndexImagesRequest $request, GetImagesAction $getImagesAction): Response
     {
-        $images = $getImagesAction::getAllImages();
+        $images = $getImagesAction->getAllImages();
 
         return Inertia::render('admin/photos/index', [
             'images' => $images,
@@ -36,20 +36,20 @@ class ImageController extends Controller
     public function edit(Image $image, GetImagesAction $getImagesAction): Response
     {
         return Inertia::render('admin/photos/edit', [
-            'image' => $getImagesAction::getImageForEdit($image),
+            'image' => $getImagesAction->getImageForEdit($image),
         ]);
     }
 
     public function delete(Image $image, DeleteImagesAction $deleteImagesAction): RedirectResponse
     {
-        $deleteImagesAction::deleteImage($image);
+        $deleteImagesAction->deleteImage($image);
 
         return to_route('admin.photos.index');
     }
 
     public function deleteSelected(DeleteSelectedImagesRequest $request, DeleteImagesAction $deleteImagesAction): RedirectResponse
     {
-        $deleteImagesAction::deleteSelectedImages($request->validated('ids'));
+        $deleteImagesAction->deleteSelectedImages($request->validated('ids'));
 
         return to_route('admin.photos.index');
     }
@@ -58,35 +58,27 @@ class ImageController extends Controller
     {
         $validated = $request->validated();
 
-        if ($request->hasFile('image')) {
-            ImageUploadAction::for(
-                uploadedFile: $request->file('image'),
-                title: $validated['title'],
-                altText: $validated['alt_text'] ?? null,
-                caption: $validated['caption'] ?? null,
-            )->stageImageFile($image);
-        } else {
-            $updateImageAction::updateMetadata(
-                image: $image,
-                title: $validated['title'],
-                altText: $validated['alt_text'] ?? null,
-                caption: $validated['caption'] ?? null,
-            );
-        }
+        $updateImageAction->handle(
+            image: $image,
+            title: $validated['title'],
+            altText: $validated['alt_text'] ?? null,
+            caption: $validated['caption'] ?? null,
+            uploadedFile: $validated['image'] ?? null,
+        );
 
         return to_route('admin.photos.index');
     }
 
-    public function store(StoreImageRequest $request): RedirectResponse
+    public function store(StoreImageRequest $request, ImageUploadAction $imageUpload): RedirectResponse
     {
         $validated = $request->validated();
 
-        ImageUploadAction::for(
+        $imageUpload->stageImageFile(
             uploadedFile: $request->file('image'),
             title: $validated['title'],
             altText: $validated['alt_text'] ?? null,
             caption: $validated['caption'] ?? null,
-        )->stageImageFile();
+        );
 
         Inertia::flash('toast', [
             'type' => 'success',

@@ -12,43 +12,29 @@ use RuntimeException;
 
 final class ImageUploadAction
 {
-    public function __construct(
-        protected UploadedFile $imageFile,
-        protected string $title,
-        protected ?string $altText = null,
-        protected ?string $caption = null
-    ) {}
-
-    public static function for(
-        UploadedFile $uploadedFile,
-        string $title,
-        ?string $altText = null,
-        ?string $caption = null
-    ): ImageUploadAction {
-        return new ImageUploadAction(
-            imageFile: $uploadedFile,
-            title: $title,
-            altText: $altText,
-            caption: $caption,
-        );
-    }
-
     /**
      * @return array{stagedPath: string, image: Image}
      *
      * @throws RuntimeException
      */
-    public function stageImageFile(?Image $image = null): array
-    {
-        if ($this->imageFile->isValid() === false) {
+    public function stageImageFile(
+        UploadedFile $uploadedFile,
+        string $title,
+        ?string $altText = null,
+        ?string $caption = null,
+        ?Image $image = null,
+    ): array {
+        if ($uploadedFile->isValid() === false) {
             throw new RuntimeException('Invalid image file');
         }
 
-        if ($this->imageFile->extension() === null) {
+        $extension = $uploadedFile->extension();
+
+        if ($extension === null) {
             throw new RuntimeException('Invalid image file');
         }
 
-        $imagePath = $this->imageFile->store('staging/images', ['disk' => 'local']);
+        $imagePath = $uploadedFile->store('staging/images', ['disk' => 'local']);
 
         if ($imagePath === false) {
             throw new RuntimeException('Failed to stage image file');
@@ -63,17 +49,18 @@ final class ImageUploadAction
         // extract image exif data
         $exifData = $this->extractExifData($absolutePath);
 
+        $attributes = [
+            'filename' => sprintf('%s.%s', Str::ulid(), $extension),
+            'title' => $title,
+            'alt_text' => $altText,
+            'caption' => $caption,
+            'exif_data' => $exifData,
+        ];
+
         if ($image) {
-            $image->update([
-                'filename' => sprintf('%s.%s', Str::ulid(), $this->imageFile->extension()),
-                'title' => $this->title,
-                'alt_text' => $this->altText,
-                'caption' => $this->caption,
-                'exif_data' => $exifData,
-                'status' => ImageStatus::STAGED,
-            ]);
+            $image->update($attributes + ['status' => ImageStatus::STAGED]);
         } else {
-            $image = $this->createDatabaseRecord($this->imageFile, $exifData);
+            $image = Image::create($attributes);
         }
 
         $image->addMedia($absolutePath)
@@ -128,21 +115,5 @@ final class ImageUploadAction
         }
 
         return $data;
-    }
-
-    /**
-     * @param  array<string, mixed>|null  $exifData
-     */
-    private function createDatabaseRecord(
-        UploadedFile $imageFile,
-        ?array $exifData = null
-    ): Image {
-        return Image::create([
-            'filename' => sprintf('%s.%s', Str::ulid(), $imageFile->extension()),
-            'title' => $this->title,
-            'alt_text' => $this->altText ?? null,
-            'caption' => $this->caption ?? null,
-            'exif_data' => $exifData,
-        ]);
     }
 }
