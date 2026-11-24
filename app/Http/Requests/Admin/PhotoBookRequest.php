@@ -9,6 +9,19 @@ use Illuminate\Validation\Validator;
 
 abstract class PhotoBookRequest extends FormRequest
 {
+    /** @return array{title: string, description: string, image_ids: list<int>, cover_image_id: int|null} */
+    public function photoBookData(): array
+    {
+        $input = $this->safe();
+
+        return [
+            'title' => $input->string('title')->toString(),
+            'description' => $input->string('description')->toString(),
+            'image_ids' => array_values(array_map(intval(...), $input->array('image_ids'))),
+            'cover_image_id' => $input->filled('cover_image_id') ? $input->integer('cover_image_id') : null,
+        ];
+    }
+
     /** @return array<string, ValidationRule|array<mixed>|string> */
     public function rules(): array
     {

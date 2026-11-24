@@ -8,6 +8,15 @@ use Illuminate\Validation\Rule;
 
 class CreatePhotoBookRequest extends PhotoBookRequest
 {
+    /** @return array{title: string, description: string, image_ids: list<int>, cover_image_id: int|null, slug: string} */
+    public function photoBookData(): array
+    {
+        return [
+            ...parent::photoBookData(),
+            'slug' => $this->safe()->string('slug')->toString(),
+        ];
+    }
+
     protected function prepareForValidation(): void
     {
         $title = $this->input('title');

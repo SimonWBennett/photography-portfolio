@@ -39,7 +39,7 @@ class PhotoBookController extends Controller
 
     public function store(CreatePhotoBookRequest $request, SavePhotoBookAction $savePhotoBook): RedirectResponse
     {
-        $savePhotoBook->handle($request->validated());
+        $savePhotoBook->handle($request->photoBookData());
 
         return to_route('admin.photo-books.index');
     }
@@ -56,7 +56,7 @@ class PhotoBookController extends Controller
 
     public function update(UpdatePhotoBookRequest $request, string $slug, UpdatePhotoBookAction $updatePhotoBook): RedirectResponse
     {
-        $updatePhotoBook->handle($slug, $request->validated());
+        $updatePhotoBook->handle($slug, $request->photoBookData());
 
         return to_route('admin.photo-books.index');
     }

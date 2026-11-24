@@ -11,7 +11,10 @@ class GetPhotoBookAction
     {
         $photoBook = PhotoBook::query()->where('slug', $slug)->firstOrFail();
 
-        $imageIds = $photoBook->images()->pluck('images.id')->map(fn ($id): int => (int) $id)->all();
+        $imageIds = [];
+        foreach ($photoBook->images()->pluck('images.id') as $id) {
+            $imageIds[] = (int) $id;
+        }
 
         return [
             'title' => $photoBook->title,
