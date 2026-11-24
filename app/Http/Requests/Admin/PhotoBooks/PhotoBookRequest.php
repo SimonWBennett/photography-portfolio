@@ -9,6 +9,27 @@ use Illuminate\Validation\Validator;
 
 abstract class PhotoBookRequest extends FormRequest
 {
+    protected function prepareForValidation(): void
+    {
+        $normalizeId = static function (mixed $id): mixed {
+            if (! is_string($id)) {
+                return $id;
+            }
+
+            $integer = filter_var($id, FILTER_VALIDATE_INT);
+
+            return $integer === false ? $id : $integer;
+        };
+
+        $imageIds = $this->input('image_ids');
+
+        if (is_array($imageIds)) {
+            $this->merge(['image_ids' => array_map($normalizeId, $imageIds)]);
+        }
+
+        $this->merge(['cover_image_id' => $normalizeId($this->input('cover_image_id'))]);
+    }
+
     /** @return array{title: string, description: string, image_ids: list<int>, cover_image_id: int|null} */
     public function photoBookData(): array
     {
@@ -32,11 +53,11 @@ abstract class PhotoBookRequest extends FormRequest
             'image_ids.*' => [
                 'bail',
                 'required',
-                'integer',
-                'distinct',
+                'integer:strict',
+                'distinct:strict',
                 Rule::exists('images', 'id')->withoutTrashed(),
             ],
-            'cover_image_id' => ['nullable', 'integer'],
+            'cover_image_id' => ['nullable', 'integer:strict'],
         ];
     }
 

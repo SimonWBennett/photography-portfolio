@@ -19,6 +19,8 @@ class CreatePhotoBookRequest extends PhotoBookRequest
 
     protected function prepareForValidation(): void
     {
+        parent::prepareForValidation();
+
         $title = $this->input('title');
         $slug = is_string($title) ? Str::slug($title, dictionary: ['@' => 'at', '&' => 'and']) : '';
 
