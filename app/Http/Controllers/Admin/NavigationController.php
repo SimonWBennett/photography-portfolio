@@ -56,9 +56,7 @@ class NavigationController extends Controller
 
     public function updateStatus(UpdateMenuItemRequest $request, MenuItem $menuItem): RedirectResponse
     {
-        $request->validate(['is_active' => 'required|boolean']);
-
-        $menuItem->update(['is_active' => $request->boolean('is_active')]);
+        $menuItem->update(['is_active' => (bool) $request->validated('is_active')]);
 
         return to_route('admin.navigation');
     }

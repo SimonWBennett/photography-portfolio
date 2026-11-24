@@ -21,12 +21,13 @@ class UpdateMenuItemRequest extends FormRequest
     public function rules(): array
     {
         $requiredForEdit = $this->routeIs('admin.navigation.update') ? 'required' : 'sometimes';
+        $requiredForStatus = $this->routeIs('admin.navigation.updateStatus') ? 'required' : 'sometimes';
 
         return [
             'text' => [$requiredForEdit, 'string', 'max:255'],
             'href' => ['bail', $requiredForEdit, 'string', 'max:255', 'lowercase', 'regex:~\A/\S*\z~u'],
             'position' => 'integer',
-            'is_active' => 'boolean',
+            'is_active' => [$requiredForStatus, 'boolean'],
         ];
     }
 

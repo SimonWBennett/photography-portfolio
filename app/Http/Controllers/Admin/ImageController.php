@@ -7,23 +7,24 @@ use App\Actions\Images\GetImagesAction;
 use App\Actions\Images\ImageUploadAction;
 use App\Actions\Images\UpdateImageAction;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\Images\DeleteSelectedImagesRequest;
+use App\Http\Requests\Admin\Images\IndexImagesRequest;
 use App\Http\Requests\Admin\Images\StoreImageRequest;
 use App\Http\Requests\Admin\Images\UpdateImageRequest;
 use App\Models\Image;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class ImageController extends Controller
 {
-    public function index(Request $request, GetImagesAction $getImagesAction): Response
+    public function index(IndexImagesRequest $request, GetImagesAction $getImagesAction): Response
     {
         $images = $getImagesAction::getAllImages();
 
         return Inertia::render('admin/photos/index', [
             'images' => $images,
-            'showLastPage' => $request->query('page') === 'last',
+            'showLastPage' => $request->validated('page') === 'last',
         ]);
     }
 
@@ -46,14 +47,9 @@ class ImageController extends Controller
         return to_route('admin.photos.index');
     }
 
-    public function deleteSelected(Request $request, DeleteImagesAction $deleteImagesAction): RedirectResponse
+    public function deleteSelected(DeleteSelectedImagesRequest $request, DeleteImagesAction $deleteImagesAction): RedirectResponse
     {
-        $validated = $request->validate([
-            'ids' => ['required', 'array', 'min:1'],
-            'ids.*' => ['required', 'integer', 'distinct', 'exists:images,id'],
-        ]);
-
-        $deleteImagesAction::deleteSelectedImages($validated['ids']);
+        $deleteImagesAction::deleteSelectedImages($request->validated('ids'));
 
         return to_route('admin.photos.index');
     }

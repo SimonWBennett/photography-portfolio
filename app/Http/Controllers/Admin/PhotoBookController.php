@@ -9,6 +9,7 @@ use App\Actions\PhotoBooks\SavePhotoBookAction;
 use App\Actions\PhotoBooks\UpdatePhotoBookAction;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\PhotoBooks\CreatePhotoBookRequest;
+use App\Http\Requests\Admin\PhotoBooks\EditPhotoBookRequest;
 use App\Http\Requests\Admin\PhotoBooks\UpdatePhotoBookRequest;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
@@ -44,8 +45,10 @@ class PhotoBookController extends Controller
         return to_route('admin.photo-books.index');
     }
 
-    public function edit(string $slug, GetPhotoBookAction $getPhotoBook): Response
+    public function edit(EditPhotoBookRequest $request, GetPhotoBookAction $getPhotoBook): Response
     {
+        $slug = $request->validated('slug');
+
         return Inertia::render('admin/photobooks/edit', [
             'photoBook' => $getPhotoBook->handle($slug),
             'slug' => $slug,
