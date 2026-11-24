@@ -1,0 +1,39 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
+
+class PhotoBook extends Model
+{
+    use SoftDeletes;
+
+    protected $fillable = [
+        'title',
+        'slug',
+        'description',
+        'cover_image_id',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'cover_image_id' => 'integer',
+        ];
+    }
+
+    /** @return BelongsToMany<Image, $this> */
+    public function images(): BelongsToMany
+    {
+        return $this->belongsToMany(Image::class);
+    }
+
+    /** @return BelongsTo<Image, $this> */
+    public function coverImage(): BelongsTo
+    {
+        return $this->belongsTo(Image::class);
+    }
+}

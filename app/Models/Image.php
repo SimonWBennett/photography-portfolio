@@ -4,6 +4,8 @@ namespace App\Models;
 
 use App\Enums\ImageStatus;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Spatie\Image\Enums\Fit;
 use Spatie\MediaLibrary\HasMedia;
@@ -36,6 +38,18 @@ class Image extends Model implements HasMedia
             'featured' => 'boolean',
             'sort_order' => 'integer',
         ];
+    }
+
+    /** @return BelongsToMany<PhotoBook, $this> */
+    public function photoBooks(): BelongsToMany
+    {
+        return $this->belongsToMany(PhotoBook::class);
+    }
+
+    /** @return HasMany<PhotoBook, $this> */
+    public function coveredPhotoBooks(): HasMany
+    {
+        return $this->hasMany(PhotoBook::class, 'cover_image_id');
     }
 
     public function registerMediaCollections(): void

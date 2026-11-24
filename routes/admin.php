@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\ImageController;
 use App\Http\Controllers\Admin\NavigationController;
+use App\Http\Controllers\Admin\PhotoBookController;
 use Illuminate\Support\Facades\Route;
 
 Route::inertia('/', 'admin/home')
@@ -48,6 +49,33 @@ Route::delete('photos/{image}', [ImageController::class, 'delete'])
 Route::put('photos/{image}', [ImageController::class, 'update'])
     ->whereNumber('image')
     ->name('photos.update');
+
+Route::get('photo-books', [PhotoBookController::class, 'index'])
+    ->name('photo-books.index')
+    ->setMetadata([
+        'key' => 'photo-books',
+        'label' => 'Photo Books',
+        'parent' => null,
+        'order' => 25,
+    ]);
+
+Route::get('photo-books/create', [PhotoBookController::class, 'create'])
+    ->name('photo-books.create')
+    ->setMetadata([
+        'key' => 'photo-books.create',
+        'label' => 'Create',
+        'parent' => 'photo-books',
+        'order' => 10,
+    ]);
+
+Route::post('photo-books', [PhotoBookController::class, 'store'])
+    ->name('photo-books.store');
+
+Route::get('photo-books/{slug}/edit', [PhotoBookController::class, 'edit'])
+    ->name('photo-books.edit');
+
+Route::put('photo-books/{slug}', [PhotoBookController::class, 'update'])
+    ->name('photo-books.update');
 
 Route::get('navigation', [NavigationController::class, 'index'])
     ->name('navigation')
