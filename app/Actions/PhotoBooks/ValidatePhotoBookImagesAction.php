@@ -2,6 +2,7 @@
 
 namespace App\Actions\PhotoBooks;
 
+use App\Data\PhotoBookImageSelection;
 use App\Models\Image;
 use Illuminate\Validation\ValidationException;
 
@@ -9,9 +10,8 @@ class ValidatePhotoBookImagesAction
 {
     /**
      * @param  array<array-key, mixed>  $imageIds
-     * @return array{ids: list<int>, cover: int|null}
      */
-    public function handle(array $imageIds, mixed $coverImageId): array
+    public function handle(array $imageIds, mixed $coverImageId): PhotoBookImageSelection
     {
         $ids = [];
         foreach ($imageIds as $imageId) {
@@ -38,7 +38,7 @@ class ValidatePhotoBookImagesAction
             throw ValidationException::withMessages(['image_ids' => 'One or more selected images are no longer available.']);
         }
 
-        return ['ids' => $ids, 'cover' => $cover];
+        return new PhotoBookImageSelection($ids, $cover);
     }
 
     private function imageId(mixed $id): int|false

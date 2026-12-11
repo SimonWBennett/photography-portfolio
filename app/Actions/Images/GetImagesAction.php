@@ -3,6 +3,8 @@
 namespace App\Actions\Images;
 
 use App\Enums\ImageStatus;
+use App\Http\Resources\ImageEditResource;
+use App\Http\Resources\ImageResource;
 use App\Models\Image;
 
 final class GetImagesAction
@@ -19,39 +21,19 @@ final class GetImagesAction
 
         $items = [];
         foreach ($images as $image) {
-            $media = $image->getFirstMedia('images');
-            $thumbnail = $media?->hasGeneratedConversion('thumbnail')
-                ? $media->getFullUrl('thumbnail')
-                : null;
-
-            $items[] = [
-                'id' => $image->id,
-                'title' => $image->title,
-                'status' => $image->status->value,
-                'thumbnail' => $thumbnail,
-                'url' => $media?->getFullUrl(),
-                'alt_text' => $image->alt_text,
-                'caption' => $image->caption,
-            ];
+            $items[] = ImageResource::make($image)->toArray(request());
         }
 
         return $items;
     }
 
     /**
-     * @return array{id: int, title: string, alt_text: string|null, caption: string|null, url: string|null}
+     * @return array{id: int, title: string, alt_text: string|null, caption: string|null, url: string|null, exif: array<array-key, mixed>|null}
      */
     public function getImageForEdit(Image $image): array
     {
         $image->loadMissing('media');
 
-        return [
-            'id' => $image->id,
-            'title' => $image->title,
-            'alt_text' => $image->alt_text,
-            'caption' => $image->caption,
-            'url' => $image->getFirstMedia('images')?->getFullUrl(),
-            'exif' => $image->exif_data,
-        ];
+        return ImageEditResource::make($image)->toArray(request());
     }
 }

@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Actions\General\GetMenuAction;
 use App\Enums\MenuLocation;
+use App\Http\Resources\UserResource;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -41,11 +42,13 @@ class HandleInertiaRequests extends Middleware
      */
     public function share(Request $request): array
     {
+        $user = $request->user();
+
         return [
             ...parent::share($request),
             'name' => config('app.name'),
             'auth' => [
-                'user' => $request->user(),
+                'user' => $user === null ? null : UserResource::make($user)->resolve($request),
             ],
             'site' => [
                 'logo' => config('site-settings.logo'),

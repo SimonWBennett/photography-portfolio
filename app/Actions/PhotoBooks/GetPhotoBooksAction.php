@@ -2,6 +2,7 @@
 
 namespace App\Actions\PhotoBooks;
 
+use App\Http\Resources\PhotoBookResource;
 use App\Models\PhotoBook;
 
 class GetPhotoBooksAction
@@ -17,20 +18,7 @@ class GetPhotoBooksAction
 
         $items = [];
         foreach ($photoBooks as $photoBook) {
-            $cover = $photoBook->getAttribute('has_selected_cover') ? $photoBook->coverImage : null;
-            $media = $cover?->getFirstMedia('images');
-
-            $items[] = [
-                'id' => $photoBook->id,
-                'title' => $photoBook->title,
-                'description' => $photoBook->description,
-                'images_count' => $photoBook->images_count,
-                'cover_url' => $media?->hasGeneratedConversion('thumbnail')
-                    ? $media->getFullUrl('thumbnail')
-                    : $media?->getFullUrl(),
-                'cover_alt' => $cover?->alt_text ?: $cover?->title,
-                'edit_url' => route('admin.photo-books.edit', ['slug' => $photoBook->slug], absolute: false),
-            ];
+            $items[] = PhotoBookResource::make($photoBook)->toArray(request());
         }
 
         return $items;
