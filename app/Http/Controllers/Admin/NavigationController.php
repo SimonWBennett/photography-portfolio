@@ -12,6 +12,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\General\CreateMenuItemRequest;
 use App\Http\Requests\Admin\General\ReorderMenuItemsRequest;
 use App\Http\Requests\Admin\General\UpdateMenuItemRequest;
+use App\Http\Resources\MenuItemResource;
 use App\Models\MenuItem;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
@@ -21,9 +22,17 @@ class NavigationController extends Controller
 {
     public function index(GetAllMenusAction $getAllMenus): Response
     {
+        $menus = [];
+
+        foreach ($getAllMenus->handle() as $location => $groups) {
+            foreach ($groups as $name => $items) {
+                $menus[$location][$name] = MenuItemResource::collection($items)->resolve();
+            }
+        }
+
         return Inertia::render('admin/navigation/index', [
             'menuLocations' => MenuLocation::cases(),
-            'menus' => $getAllMenus->handle(),
+            'menus' => $menus,
         ]);
     }
 

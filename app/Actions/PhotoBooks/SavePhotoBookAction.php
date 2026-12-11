@@ -24,7 +24,7 @@ class SavePhotoBookAction
                     'title' => $data['title'],
                     'slug' => $data['slug'],
                     'description' => $data['description'],
-                    'cover_image_id' => $selection['cover'],
+                    'cover_image_id' => $selection->coverImageId,
                 ]);
             } catch (UniqueConstraintViolationException) {
                 throw ValidationException::withMessages([
@@ -32,7 +32,7 @@ class SavePhotoBookAction
                 ]);
             }
 
-            $photoBook->images()->attach($selection['ids']);
+            $photoBook->images()->attach($selection->imageIds);
         });
     }
 }

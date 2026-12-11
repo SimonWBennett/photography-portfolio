@@ -22,10 +22,10 @@ class UpdatePhotoBookAction
             $photoBook->update([
                 'title' => $data['title'],
                 'description' => $data['description'],
-                'cover_image_id' => $selection['cover'],
+                'cover_image_id' => $selection->coverImageId,
             ]);
 
-            $photoBook->images()->sync($selection['ids']);
+            $photoBook->images()->sync($selection->imageIds);
         });
     }
 }
