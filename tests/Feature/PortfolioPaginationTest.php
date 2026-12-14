@@ -46,13 +46,16 @@ it('queries active public navigation only for full public visits', function () {
     MenuItem::factory()->inactive()->create(['position' => 1]);
     $first = MenuItem::factory()->create(['text' => 'Earlier', 'position' => 1]);
     DB::enableQueryLog();
-    $menus = fn () => collect(DB::getQueryLog())->filter(fn ($q) => str_contains($q['query'], 'menu_items'))->count();
+    $menuQueryCount = fn (): int => count(array_filter(
+        DB::getQueryLog(),
+        static fn (array $entry): bool => str_contains($entry['query'], 'menu_items'),
+    ));
     $this->get('/admin/photos')->assertOk();
-    expect($menus())->toBe(0);
+    expect($menuQueryCount())->toBe(0);
     $this->get('/photo-books', ['X-Inertia' => 'true', 'X-Inertia-Partial-Component' => 'photobooks/index', 'X-Inertia-Partial-Data' => 'photoBooks', 'X-Inertia-Version' => app(HandleInertiaRequests::class)->version(request())])->assertOk()->assertJsonMissingPath('props.site');
-    expect($menus())->toBe(0);
+    expect($menuQueryCount())->toBe(0);
     $this->get('/photo-books')->assertInertia(fn (Assert $p) => $p->has('site.mainNavigation', 2)->where("site.mainNavigation.{$first->id}.text", 'Earlier'));
-    expect($menus())->toBe(1);
+    expect($menuQueryCount())->toBe(1);
 });
 
 it('refreshes only the displayed conversion statuses', function () {
