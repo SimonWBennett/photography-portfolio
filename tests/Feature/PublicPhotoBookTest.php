@@ -26,6 +26,9 @@ it('shows the selected cover and the remaining attached photographs to guests', 
         $image->addMedia(UploadedFile::fake()->image($image->filename))->toMediaCollection('images', 'public');
     }
 
+    $firstMedia = $first->getFirstMedia('images');
+    $firstMedia->markAsConversionGenerated('medium');
+
     $photoBook = PhotoBook::create([
         'title' => 'Coast and Country',
         'slug' => 'coast-and-country',
@@ -43,9 +46,12 @@ it('shows the selected cover and the remaining attached photographs to guests', 
             ->has('images', 2)
             ->where('cover.slug', $cover->slug)
             ->where('cover.url', $cover->getFirstMedia('images')->getFullUrl())
+            ->where('cover.original_url', $cover->getFirstMedia('images')->getFullUrl())
             ->where('cover.alt', $cover->alt_text)
             ->where('cover.caption', $cover->caption)
             ->where('images.0.slug', $first->slug)
+            ->where('images.0.url', $firstMedia->getFullUrl('medium'))
+            ->where('images.0.original_url', $firstMedia->getFullUrl())
             ->where('images.0.alt', $first->title)
             ->where('images.1.slug', $last->slug)
             ->missing('images.0.id'));

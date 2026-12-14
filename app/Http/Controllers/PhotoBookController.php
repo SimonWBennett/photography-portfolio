@@ -28,6 +28,7 @@ class PhotoBookController extends Controller
             $photo = [
                 'slug' => $image->slug,
                 'url' => $media->hasGeneratedConversion($conversion) ? $media->getFullUrl($conversion) : $media->getFullUrl(),
+                'original_url' => $media->getFullUrl(),
                 'alt' => $image->alt_text ?: $image->title,
                 'caption' => $image->caption,
             ];
