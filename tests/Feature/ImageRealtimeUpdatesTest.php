@@ -85,7 +85,7 @@ it('broadcasts processing immediately before conversions run', function () {
             $this->actingAs(User::factory()->create())
                 ->get(route('admin.photos.index'))
                 ->assertInertia(fn (Assert $page) => $page
-                    ->where('images.0.status', 'processing'));
+                    ->where('images.data.0.status', 'processing'));
 
             throw new RuntimeException('Stop after checking processing');
         });
@@ -119,19 +119,19 @@ it('broadcasts terminal conversion failures', function () {
 it('serves the thumbnail webp URL only once that conversion is generated', function () {
     $this->actingAs(User::factory()->create())->get(route('admin.photos.index'))
         ->assertInertia(fn (Assert $page) => $page->component('admin/photos/index')
-            ->where('images.0.thumbnail', null)
-            ->where('images.0.url', $this->media->getFullUrl())
-            ->where('images.0.alt_text', null)
-            ->where('images.0.status', 'staged'));
+            ->where('images.data.0.thumbnail', null)
+            ->where('images.data.0.url', $this->media->getFullUrl())
+            ->where('images.data.0.alt_text', null)
+            ->where('images.data.0.status', 'staged'));
 
     $this->media->markAsConversionGenerated('thumbnail');
     $this->image->update(['status' => ImageStatus::COMPLETE]);
 
     $this->get(route('admin.photos.index'))
         ->assertInertia(fn (Assert $page) => $page->component('admin/photos/index')
-            ->where('images.0.thumbnail', $this->media->getFullUrl('thumbnail'))
-            ->where('images.0.url', $this->media->getFullUrl())
-            ->where('images.0.status', 'complete'));
+            ->where('images.data.0.thumbnail', $this->media->getFullUrl('thumbnail'))
+            ->where('images.data.0.url', $this->media->getFullUrl())
+            ->where('images.data.0.status', 'complete'));
 });
 
 it('allows authenticated admins to subscribe to image updates', function () {
@@ -153,4 +153,21 @@ it('rejects guest subscriptions to image updates', function () {
         'socket_id' => '123.456',
         'channel_name' => 'private-admin.images',
     ])->assertForbidden();
+});
+
+it('ignores a superseded media job including its failure callback', function () {
+    Event::fake([ImageStatusUpdated::class]);
+    $job = new PerformImageConversionsJob(new ConversionCollection, $this->media);
+    $this->image->media()->delete();
+    $job->failed(new RuntimeException('Old conversion'));
+    expect($job->handle(Mockery::mock(FileManipulator::class)))->toBeFalse()
+        ->and($this->image->fresh()->status)->toBe(ImageStatus::STAGED);
+    Event::assertNotDispatched(ImageStatusUpdated::class);
+});
+
+it('registers all required conversions and prefers the medium preview', function () {
+    $names = ConversionCollection::createForMedia($this->media)->map(fn ($conversion) => $conversion->getName())->all();
+    expect($names)->toEqualCanonicalizing(['thumbnail', 'large', 'medium', 'small']);
+    $this->media->markAsConversionGenerated('medium');
+    $this->actingAs(User::factory()->create())->get('/admin/photos')->assertInertia(fn (Assert $p) => $p->where('images.data.0.url', $this->media->getFullUrl('medium')));
 });

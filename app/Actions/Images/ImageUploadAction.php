@@ -3,86 +3,102 @@
 namespace App\Actions\Images;
 
 use App\Enums\ImageStatus;
+use App\Events\ImageStatusUpdated;
 use App\Models\Image;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Arr;
-use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
+use Spatie\MediaLibrary\MediaCollections\Filesystem;
+use Throwable;
 
 final class ImageUploadAction
 {
-    /**
-     * @return array{stagedPath: string, image: Image}
-     *
-     * @throws RuntimeException
-     */
     public function stageImageFile(
         UploadedFile $uploadedFile,
         string $title,
         ?string $altText = null,
         ?string $caption = null,
         ?Image $image = null,
-    ): array {
-        if ($uploadedFile->isValid() === false) {
-            throw new RuntimeException('Invalid image file');
+    ): Image {
+        $path = $uploadedFile->getPathname();
+        $dimensions = $uploadedFile->isValid() && is_file($path) && is_readable($path) ? @getimagesize($path) : false;
+        if (! $dimensions || $dimensions[2] !== IMAGETYPE_JPEG) {
+            throw ValidationException::withMessages(['image' => 'Choose a readable JPEG image.']);
         }
 
-        $extension = $uploadedFile->extension();
-
-        if ($extension === null) {
-            throw new RuntimeException('Invalid image file');
-        }
-
-        $image ??= new Image;
-        $image->title = $title;
-
-        $imagePath = $uploadedFile->store('staging/images', ['disk' => 'local']);
-
-        if ($imagePath === false) {
-            throw new RuntimeException('Failed to stage image file');
-        }
-
-        $absolutePath = Storage::disk('local')->path($imagePath);
-
-        if (is_file($absolutePath) === false || is_readable($absolutePath) === false) {
-            throw new RuntimeException('The original image is not readable.');
-        }
-
-        // extract image exif data
-        $exifData = $this->extractExifData($absolutePath);
-
-        $attributes = [
-            'filename' => sprintf('%s.%s', Str::ulid(), $extension),
-            'alt_text' => $altText,
-            'caption' => $caption,
-            'exif_data' => $exifData,
-        ];
-
-        if ($image->exists) {
-            $attributes['status'] = ImageStatus::STAGED;
-        }
-
+        $committed = null;
         try {
-            $image->fill($attributes)->save();
-        } catch (UniqueConstraintViolationException) {
-            Storage::disk('local')->delete($imagePath);
+            $attributes = [
+                'title' => $title,
+                'filename' => Str::ulid().'.jpg',
+                'alt_text' => $altText,
+                'caption' => $caption,
+                'exif_data' => $this->extractExifData($path),
+                'status' => ImageStatus::STAGED,
+            ];
 
+            return DB::transaction(function () use ($image, $attributes, $uploadedFile, $dimensions, &$committed) {
+                $record = $image ? Image::query()->lockForUpdate()->findOrFail($image->id) : new Image;
+                if (! $record->fill($attributes)->save()) {
+                    throw new RuntimeException('Failed to save image.');
+                }
+
+                // A queue outage after commit must not prompt another upload of the same file.
+                DB::afterCommit(function () use (&$committed, $record) {
+                    $committed = $record;
+                });
+
+                // Bypass singleFile's immediate filesystem deletion until the replacement commits.
+                if ($image) {
+                    foreach ($record->media()->where('collection_name', 'images')->get() as $old) {
+                        $record->media()->whereKey($old->getKey())->delete();
+                        DB::afterCommit(fn () => rescue(fn () => app(Filesystem::class)->removeAllFiles($old)));
+                    }
+                }
+
+                try {
+                    $media = $record->addMedia($uploadedFile)
+                        ->usingFileName($record->filename)
+                        ->withCustomProperties(['width' => $dimensions[0], 'height' => $dimensions[1]])
+                        ->toMediaCollection('images', 'public');
+                } finally {
+                    // FileAdder inserts the media row before copying the file or dispatching events.
+                    $candidate = $media ?? $record->media()->where('file_name', $record->filename)->first();
+                    if ($candidate) {
+                        DB::afterRollBack(fn () => rescue(fn () => app(Filesystem::class)->removeAllFiles($candidate)));
+                    }
+                }
+
+                return $record->unsetRelation('media');
+            });
+        } catch (UniqueConstraintViolationException) {
             throw ValidationException::withMessages([
                 'slug' => 'An image already uses the slug generated from this title.',
             ]);
+        } catch (ValidationException $exception) {
+            throw $exception;
+        } catch (Throwable $exception) {
+            report($exception);
+            if ($committed instanceof Image) {
+                $failed = Image::query()->whereKey($committed->id)
+                    ->where('filename', $committed->filename)
+                    ->where('status', ImageStatus::STAGED)
+                    ->update(['status' => ImageStatus::FAILED]);
+
+                $committed->refresh();
+                if ($failed) {
+                    rescue(fn () => ImageStatusUpdated::dispatch($committed->slug, ImageStatus::FAILED));
+                }
+
+                return $committed;
+            }
+
+            throw ValidationException::withMessages(['image' => 'Unable to save the image. Please try again.']);
         }
-
-        $image->addMedia($absolutePath)
-            ->usingFileName($image->filename)
-            ->toMediaCollection('images', 'public');
-
-        return [
-            'stagedPath' => $imagePath,
-            'image' => $image,
-        ];
     }
 
     /**

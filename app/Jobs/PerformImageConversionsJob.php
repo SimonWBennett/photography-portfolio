@@ -19,23 +19,26 @@ class PerformImageConversionsJob extends PerformConversionsJob
             return parent::handle($fileManipulator);
         }
 
-        $image->update(['status' => ImageStatus::PROCESSING]);
-        ImageStatusUpdated::dispatch($image->slug, ImageStatus::PROCESSING);
+        if (! $this->transition($image, ImageStatus::PROCESSING)) {
+            return false;
+        }
 
         $result = parent::handle($fileManipulator);
 
-        $this->media->refresh();
+        $fresh = $this->media->fresh();
+        if (! $fresh) {
+            return false;
+        }
 
-        foreach (['thumbnail', 'large', 'medium', 'small'] as $conversion) {
-            if (! $this->media->hasGeneratedConversion($conversion)) {
+        foreach (array_keys(Image::CONVERSIONS) as $conversion) {
+            if (! $fresh->hasGeneratedConversion($conversion)) {
                 throw new \RuntimeException(
                     "Image conversion [{$conversion}] was not generated."
                 );
             }
         }
 
-        $image->update(['status' => ImageStatus::COMPLETE]);
-        ImageStatusUpdated::dispatch($image->slug, ImageStatus::COMPLETE);
+        $this->transition($image, ImageStatus::COMPLETE);
 
         return $result;
     }
@@ -45,8 +48,20 @@ class PerformImageConversionsJob extends PerformConversionsJob
         $image = $this->media->model;
 
         if ($image instanceof Image) {
-            $image->update(['status' => ImageStatus::FAILED]);
-            ImageStatusUpdated::dispatch($image->slug, ImageStatus::FAILED);
+            $this->transition($image, ImageStatus::FAILED);
         }
+    }
+
+    private function transition(Image $image, ImageStatus $status): bool
+    {
+        $updated = Image::query()->whereKey($image->id)
+            ->whereHas('media', fn ($query) => $query->whereKey($this->media->getKey()))
+            ->update(['status' => $status]);
+
+        if ($updated) {
+            ImageStatusUpdated::dispatch($image->slug, $status);
+        }
+
+        return (bool) $updated;
     }
 }

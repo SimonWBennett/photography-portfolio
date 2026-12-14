@@ -1,10 +1,14 @@
 <?php
 
+use App\Actions\Images\ImageUploadAction;
 use App\Enums\ImageStatus;
+use App\Events\ImageStatusUpdated;
 use App\Models\Image;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Queue\Events\JobQueueing;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -27,15 +31,18 @@ it('loads the upload screen without an existing image', function () {
 });
 
 it('opens the last index page only when requested', function () {
+    foreach (range(1, 6) as $id) {
+        Image::create(['title' => "Photo $id", 'filename' => "$id.jpg"]);
+    }
     $this->actingAs(User::factory()->create())
         ->get(route('admin.photos.index', ['page' => 'last']))
         ->assertInertia(fn (Assert $page) => $page
             ->component('admin/photos/index')
-            ->where('showLastPage', true));
+            ->where('images.meta.current_page', 2)->where('images.data.0.slug', 'photo-6'));
 
     $this->get(route('admin.photos.index'))
         ->assertInertia(fn (Assert $page) => $page
-            ->where('showLastPage', false));
+            ->where('images.meta.current_page', 1)->has('images.data', 6));
 });
 
 it('loads the edit screen with existing image data', function () {
@@ -73,7 +80,7 @@ it('soft deletes an image and excludes it from the index', function () {
 
     $this->get(route('admin.photos.index'))
         ->assertInertia(fn (Assert $page) => $page
-            ->component('admin/photos/index')->has('images', 0));
+            ->component('admin/photos/index')->has('images.data', 0));
 
     $this->get(route('admin.photos.edit', $this->image))->assertNotFound();
     $this->delete(route('admin.photos.delete', $this->image))->assertNotFound();
@@ -265,9 +272,9 @@ it('soft deletes only the selected images and keeps their media', function () {
     $this->get(route('admin.photos.index'))
         ->assertInertia(fn (Assert $page) => $page
             ->component('admin/photos/index')
-            ->has('images', 1)
-            ->where('images.0.slug', $unselected->slug)
-            ->missing('images.0.id'));
+            ->has('images.data', 1)
+            ->where('images.data.0.slug', $unselected->slug)
+            ->missing('images.data.0.id'));
 });
 
 it('rejects invalid bulk deletion before deleting any images', function (array $slugs) {
@@ -388,4 +395,32 @@ it('accepts JPEG uploads and replacements declared as image/jpg', function () {
     ])->assertSessionHasNoErrors()->assertRedirect(route('admin.photos.index'));
 
     expect($this->image->fresh()->title)->toBe('JPG replacement');
+});
+
+it('writes every required WebP and broadcasts completion with the sync queue', function () {
+    Storage::fake('public');
+    Event::fake([ImageStatusUpdated::class]);
+    config(['media-library.queue_connection_name' => 'sync']);
+    $image = app(ImageUploadAction::class)->stageImageFile(UploadedFile::fake()->image('wide.jpg', 2000, 1000), 'Wide');
+    $media = $image->fresh()->getFirstMedia('images');
+    foreach (Image::CONVERSIONS as $name => $width) {
+        expect($media->hasGeneratedConversion($name))->toBeTrue();
+        $size = getimagesize($media->getPath($name));
+        expect($size[0])->toBe($width)->and($size['mime'])->toBe('image/webp');
+    }
+    expect($image->fresh()->status)->toBe(ImageStatus::COMPLETE);
+    Event::assertDispatched(ImageStatusUpdated::class, fn ($event) => $event->status === ImageStatus::COMPLETE);
+});
+
+it('keeps the committed upload and reports failure if the queue cannot start', function () {
+    Storage::fake('public');
+    config(['media-library.queue_connection_name' => 'database']);
+    Event::fake([ImageStatusUpdated::class]);
+    Event::listen(JobQueueing::class, function () {
+        throw new RuntimeException('Queue unavailable');
+    });
+    $image = app(ImageUploadAction::class)->stageImageFile(UploadedFile::fake()->image('saved.jpg'), 'Saved');
+    expect($image->fresh()->status)->toBe(ImageStatus::FAILED);
+    Event::assertDispatched(ImageStatusUpdated::class, fn ($event) => $event->status === ImageStatus::FAILED);
+    Storage::disk('public')->assertExists($image->getFirstMedia('images')->getPathRelativeToRoot());
 });

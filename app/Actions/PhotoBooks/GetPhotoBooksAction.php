@@ -16,11 +16,6 @@ class GetPhotoBooksAction
             ->withExists(['images as has_selected_cover' => fn ($query) => $query->whereColumn('images.id', 'photo_books.cover_image_id')])
             ->get();
 
-        $items = [];
-        foreach ($photoBooks as $photoBook) {
-            $items[] = PhotoBookResource::make($photoBook)->toArray(request());
-        }
-
-        return $items;
+        return array_values($photoBooks->map(fn (PhotoBook $book) => PhotoBookResource::make($book)->toArray(request()))->all());
     }
 }

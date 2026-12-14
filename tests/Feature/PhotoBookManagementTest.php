@@ -14,7 +14,7 @@ it('creates, lists, edits and updates a photo book through the admin routes', fu
     $other = Image::create(['filename' => 'hills.jpg', 'title' => 'Hills']);
 
     $this->get(route('admin.photo-books.create'))
-        ->assertInertia(fn (Assert $page) => $page->component('admin/photobooks/create')->has('images', 2));
+        ->assertInertia(fn (Assert $page) => $page->component('admin/photobooks/create')->has('images.data', 2));
 
     $this->postJson(route('admin.photo-books.store'), [
         'title' => 'Coast & Hills',
@@ -46,7 +46,7 @@ it('creates, lists, edits and updates a photo book through the admin routes', fu
             ->where('photoBook.title', 'Coast & Hills')
             ->where('photoBook.cover_image_slug', $cover->slug)
             ->has('photoBook.image_slugs', 2)
-            ->has('images', 2));
+            ->has('images.data', 2));
 
     $updateUrl = route('admin.photo-books.update', ['slug' => $book->slug]);
     $this->putJson($updateUrl, [

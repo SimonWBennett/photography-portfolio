@@ -91,9 +91,9 @@ return [
     'queue_conversions_by_default' => env('QUEUE_CONVERSIONS_BY_DEFAULT', true),
 
     /*
-     * Should database transactions be run after database commits?
+     * Workers must be able to read the committed image and media records.
      */
-    'queue_conversions_after_database_commit' => env('QUEUE_CONVERSIONS_AFTER_DB_COMMIT', true),
+    'queue_conversions_after_database_commit' => true,
 
     /*
      * The fully qualified class name of the media model.

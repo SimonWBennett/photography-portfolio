@@ -38,6 +38,8 @@ it('shows the selected cover and the remaining attached photographs to guests', 
         'cover_image_id' => $cover->id,
     ]);
     $photoBook->images()->attach([$last->id, $cover->id, $first->id, $deleted->id]);
+    $missing = Image::create(['title' => 'No media', 'filename' => 'missing.jpg']);
+    $photoBook->images()->attach($missing);
     $deleted->delete();
 
     $this->get('/photo-books')->assertOk()
@@ -68,6 +70,22 @@ it('shows the selected cover and the remaining attached photographs to guests', 
             ->where('images.0.alt', $first->title)
             ->where('images.1.slug', $last->slug)
             ->missing('images.0.id'));
+
+    $firstMedia->markAsConversionGenerated('large');
+    $firstMedia->markAsConversionGenerated('small');
+    $this->get('/photo-book/coast-and-country')->assertInertia(fn (Assert $page) => $page
+        ->where('images.0.url', $firstMedia->getFullUrl('small'))
+        ->where('images.0.lightbox_url', $firstMedia->getFullUrl('large'))
+        ->where('images.0.srcset', $firstMedia->getFullUrl('small').' 640w, '.$firstMedia->getFullUrl('medium').' 1280w, '.$firstMedia->getFullUrl('large').' 1920w')
+        ->where('images.1.lightbox_url', $last->getFirstMedia('images')->getFullUrl()));
+
+    $photoBook->update(['cover_image_id' => $missing->id]);
+    $this->get('/photo-books')->assertInertia(fn (Assert $page) => $page
+        ->where('photoBooks.0.cover_url', null)
+        ->where('photoBooks.0.cover_srcset', null));
+    $this->get('/photo-book/coast-and-country')->assertInertia(fn (Assert $page) => $page
+        ->where('cover', null)
+        ->has('images', 3));
 
     $photoBook->update(['cover_image_id' => $unattached->id]);
 
