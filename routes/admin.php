@@ -68,10 +68,10 @@ Route::get('photo-books/create', [PhotoBookController::class, 'create'])
 Route::post('photo-books', [PhotoBookController::class, 'store'])
     ->name('photo-books.store');
 
-Route::get('photo-books/{slug}/edit', [PhotoBookController::class, 'edit'])
+Route::get('photo-books/{photoBook:slug}/edit', [PhotoBookController::class, 'edit'])
     ->name('photo-books.edit');
 
-Route::put('photo-books/{slug}', [PhotoBookController::class, 'update'])
+Route::put('photo-books/{photoBook:slug}', [PhotoBookController::class, 'update'])
     ->name('photo-books.update');
 
 Route::get('navigation', [NavigationController::class, 'index'])
