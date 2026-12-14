@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 
 it('shows the selected cover and the remaining attached photographs to guests', function () {
-    Storage::fake('public');
+    Storage::fake('public', ['url' => config('filesystems.disks.public.url')]);
     Queue::fake();
 
     $first = Image::create(['filename' => 'first.jpg', 'title' => 'First']);
@@ -73,7 +73,9 @@ it('shows the selected cover and the remaining attached photographs to guests', 
 
     $firstMedia->markAsConversionGenerated('large');
     $firstMedia->markAsConversionGenerated('small');
-    $this->get('/photo-book/coast-and-country')->assertInertia(fn (Assert $page) => $page
+    $this->get('https://portfolio.test/photo-book/coast-and-country')->assertInertia(fn (Assert $page) => $page
+        ->where('images.0.srcset', fn (string $srcset) => collect(explode(', ', $srcset))
+            ->every(fn (string $source) => str_starts_with($source, 'https://portfolio.test/storage/')))
         ->where('images.0.url', $firstMedia->getFullUrl('small'))
         ->where('images.0.lightbox_url', $firstMedia->getFullUrl('large'))
         ->where('images.0.srcset', $firstMedia->getFullUrl('small').' 640w, '.$firstMedia->getFullUrl('medium').' 1280w, '.$firstMedia->getFullUrl('large').' 1920w')
