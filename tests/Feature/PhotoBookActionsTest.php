@@ -10,7 +10,7 @@ use Illuminate\Validation\ValidationException;
 
 it('reports a duplicate slug when the save action is called directly', function () {
     $save = app(SavePhotoBookAction::class);
-    $data = ['title' => 'Original', 'slug' => 'album', 'description' => 'Description', 'image_ids' => []];
+    $data = ['title' => 'Original', 'slug' => 'album', 'description' => 'Description', 'image_slugs' => []];
     $save->handle($data);
 
     expect(fn () => $save->handle(array_replace($data, ['title' => 'Second book'])))
@@ -29,20 +29,20 @@ it('rejects invalid selections in the write actions and preserves the existing b
     $update = app(UpdatePhotoBookAction::class);
     $save->handle([
         'title' => 'Original', 'slug' => 'original', 'description' => 'Description',
-        'image_ids' => [(string) $selected->id], 'cover_image_id' => (string) $selected->id,
+        'image_slugs' => [$selected->slug], 'cover_image_slug' => $selected->slug,
     ]);
     $book = PhotoBook::query()->sole();
 
     foreach ([
-        [['first' => $selected->id], null],
-        [[$selected->id, (string) $selected->id], null],
+        [['first' => $selected->slug], null],
+        [[$selected->slug, $selected->slug], null],
         [[true], null],
-        [[$selected->id], $unselected->id],
-        [[$selected->id], true],
-        [[$deleted->id], $deleted->id],
-        [[max($selected->id, $unselected->id, $deleted->id) + 1], null],
+        [[$selected->slug], $unselected->slug],
+        [[$selected->slug], true],
+        [[$deleted->slug], $deleted->slug],
+        [['unknown-photo'], null],
     ] as [$ids, $cover]) {
-        $data = ['title' => 'Changed', 'description' => 'New description', 'image_ids' => $ids, 'cover_image_id' => $cover];
+        $data = ['title' => 'Changed', 'description' => 'New description', 'image_slugs' => $ids, 'cover_image_slug' => $cover];
 
         expect(fn () => $save->handle($data + ['slug' => 'new']))->toThrow(ValidationException::class)
             ->and(fn () => $update->handle($book->slug, $data))->toThrow(ValidationException::class);
@@ -63,16 +63,16 @@ it('ignores covers outside the book and excludes soft-deleted images from both r
     $get = app(GetPhotoBookAction::class);
     $list = app(GetPhotoBooksAction::class);
 
-    expect($get->handle($book->slug)['cover_image_id'])->toBeNull()
+    expect($get->handle($book->slug)['cover_image_slug'])->toBeNull()
         ->and($list->handle()[0]['cover_alt'])->toBeNull();
 
     $book->images()->attach($cover);
-    expect($get->handle($book->slug)['cover_image_id'])->toBe($cover->id)
+    expect($get->handle($book->slug)['cover_image_slug'])->toBe($cover->slug)
         ->and($list->handle()[0]['cover_alt'])->toBe('Cover title');
 
     $cover->delete();
-    expect($get->handle($book->slug)['cover_image_id'])->toBeNull()
-        ->and($get->handle($book->slug)['image_ids'])->toBe([])
+    expect($get->handle($book->slug)['cover_image_slug'])->toBeNull()
+        ->and($get->handle($book->slug)['image_slugs'])->toBe([])
         ->and($list->handle()[0]['cover_alt'])->toBeNull()
         ->and($list->handle()[0]['images_count'])->toBe(0);
 });

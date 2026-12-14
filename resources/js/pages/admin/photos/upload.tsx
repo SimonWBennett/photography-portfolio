@@ -63,7 +63,14 @@ export default function Upload() {
                                 required
                                 maxLength={255}
                             />
-                            <InputError message={errors.title} />
+                            <InputError
+                                message={
+                                    errors.title ??
+                                    Object.entries(errors).find(
+                                        ([field]) => field === 'slug',
+                                    )?.[1]
+                                }
+                            />
                         </div>
 
                         <div className="grid gap-2">

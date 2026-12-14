@@ -12,7 +12,7 @@ class ImageStatusUpdated implements ShouldBroadcastNow
     use Dispatchable;
 
     public function __construct(
-        public int $imageId,
+        public string $imageSlug,
         public ImageStatus $status,
     ) {}
 

@@ -49,7 +49,7 @@ class ImageController extends Controller
 
     public function deleteSelected(DeleteSelectedImagesRequest $request, DeleteImagesAction $deleteImagesAction): RedirectResponse
     {
-        $deleteImagesAction->deleteSelectedImages($request->validated('ids'));
+        $deleteImagesAction->deleteSelectedImages($request->validated('slugs'));
 
         return to_route('admin.photos.index');
     }

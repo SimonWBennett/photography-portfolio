@@ -3,7 +3,9 @@
 namespace App\Actions\Images;
 
 use App\Models\Image;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Validation\ValidationException;
 
 final class UpdateImageAction
 {
@@ -22,10 +24,16 @@ final class UpdateImageAction
             return;
         }
 
-        $image->update([
-            'title' => $title,
-            'alt_text' => $altText,
-            'caption' => $caption,
-        ]);
+        try {
+            $image->update([
+                'title' => $title,
+                'alt_text' => $altText,
+                'caption' => $caption,
+            ]);
+        } catch (UniqueConstraintViolationException) {
+            throw ValidationException::withMessages([
+                'slug' => 'An image already uses the slug generated from this title.',
+            ]);
+        }
     }
 }

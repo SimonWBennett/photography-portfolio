@@ -57,8 +57,8 @@ it('broadcasts processing and completion after all conversions are generated', f
     $job->handle($manipulator);
 
     expect($this->image->fresh()->status)->toBe(ImageStatus::COMPLETE);
-    Event::assertDispatched(ImageStatusUpdated::class, fn ($event) => $event->imageId === $this->image->id && $event->status === ImageStatus::PROCESSING);
-    Event::assertDispatched(ImageStatusUpdated::class, fn ($event) => $event->imageId === $this->image->id && $event->status === ImageStatus::COMPLETE);
+    Event::assertDispatched(ImageStatusUpdated::class, fn ($event) => $event->imageSlug === $this->image->slug && $event->status === ImageStatus::PROCESSING);
+    Event::assertDispatched(ImageStatusUpdated::class, fn ($event) => $event->imageSlug === $this->image->slug && $event->status === ImageStatus::COMPLETE);
     Event::assertDispatchedTimes(ImageStatusUpdated::class, 2);
 });
 
@@ -67,7 +67,8 @@ it('broadcasts processing immediately before conversions run', function () {
     $this->pusher->shouldReceive('trigger')->once()
         ->with(['private-admin.images'], ImageStatusUpdated::class, Mockery::on(
             function (array $payload) use (&$broadcasted) {
-                $broadcasted = $payload['imageId'] === $this->image->id
+                $broadcasted = $payload['imageSlug'] === $this->image->slug
+                    && ! array_key_exists('imageId', $payload)
                     && $payload['status'] === ImageStatus::PROCESSING;
 
                 return $broadcasted;
@@ -112,7 +113,7 @@ it('broadcasts terminal conversion failures', function () {
     $job->failed(new RuntimeException('Conversion failed'));
 
     expect($this->image->fresh()->status)->toBe(ImageStatus::FAILED);
-    Event::assertDispatched(ImageStatusUpdated::class, fn ($event) => $event->imageId === $this->image->id && $event->status === ImageStatus::FAILED);
+    Event::assertDispatched(ImageStatusUpdated::class, fn ($event) => $event->imageSlug === $this->image->slug && $event->status === ImageStatus::FAILED);
 });
 
 it('serves the thumbnail webp URL only once that conversion is generated', function () {

@@ -9,28 +9,7 @@ use Illuminate\Validation\Validator;
 
 abstract class PhotoBookRequest extends FormRequest
 {
-    protected function prepareForValidation(): void
-    {
-        $normalizeId = static function (mixed $id): mixed {
-            if (! is_string($id)) {
-                return $id;
-            }
-
-            $integer = filter_var($id, FILTER_VALIDATE_INT);
-
-            return $integer === false ? $id : $integer;
-        };
-
-        $imageIds = $this->input('image_ids');
-
-        if (is_array($imageIds)) {
-            $this->merge(['image_ids' => array_map($normalizeId, $imageIds)]);
-        }
-
-        $this->merge(['cover_image_id' => $normalizeId($this->input('cover_image_id'))]);
-    }
-
-    /** @return array{title: string, description: string, image_ids: list<int>, cover_image_id: int|null} */
+    /** @return array{title: string, description: string, image_slugs: list<string>, cover_image_slug: string|null} */
     public function photoBookData(): array
     {
         $input = $this->safe();
@@ -38,8 +17,8 @@ abstract class PhotoBookRequest extends FormRequest
         return [
             'title' => $input->string('title')->toString(),
             'description' => $input->string('description')->toString(),
-            'image_ids' => array_values(array_map(intval(...), $input->array('image_ids'))),
-            'cover_image_id' => $input->filled('cover_image_id') ? $input->integer('cover_image_id') : null,
+            'image_slugs' => array_values(array_filter($input->array('image_slugs'), is_string(...))),
+            'cover_image_slug' => $input->filled('cover_image_slug') ? $input->string('cover_image_slug')->toString() : null,
         ];
     }
 
@@ -49,15 +28,16 @@ abstract class PhotoBookRequest extends FormRequest
         return [
             'title' => ['required', 'string', 'max:255'],
             'description' => ['required', 'string'],
-            'image_ids' => ['present', 'array', 'list'],
-            'image_ids.*' => [
+            'image_slugs' => ['present', 'array', 'list'],
+            'image_slugs.*' => [
                 'bail',
                 'required',
-                'integer:strict',
+                'string',
+                'max:255',
                 'distinct:strict',
-                Rule::exists('images', 'id')->withoutTrashed(),
+                Rule::exists('images', 'slug')->withoutTrashed(),
             ],
-            'cover_image_id' => ['nullable', 'integer:strict'],
+            'cover_image_slug' => ['nullable', 'string', 'max:255'],
         ];
     }
 
@@ -71,10 +51,10 @@ abstract class PhotoBookRequest extends FormRequest
                 }
 
                 $data = $validator->validated();
-                $coverImageId = $data['cover_image_id'] ?? null;
+                $coverImageSlug = $data['cover_image_slug'] ?? null;
 
-                if ($coverImageId !== null && ! in_array($coverImageId, $data['image_ids'])) {
-                    $validator->errors()->add('cover_image_id', 'The cover image must be one of the selected images.');
+                if ($coverImageSlug !== null && ! in_array($coverImageSlug, $data['image_slugs'], true)) {
+                    $validator->errors()->add('cover_image_slug', 'The cover image must be one of the selected images.');
                 }
             },
         ];

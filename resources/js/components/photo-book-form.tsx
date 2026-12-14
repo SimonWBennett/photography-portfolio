@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
 export type PhotoBookImage = {
-    id: number;
+    slug: string;
     title: string;
     thumbnail: string | null;
     url: string | null;
@@ -17,8 +17,8 @@ export type PhotoBookImage = {
 export type PhotoBookFormData = {
     title: string;
     description: string;
-    image_ids: number[];
-    cover_image_id: number | null;
+    image_slugs: string[];
+    cover_image_slug: string | null;
 };
 
 const imagesPerPage = 6;
@@ -70,21 +70,24 @@ export default function PhotoBookForm({
         !data.title.includes('&')
             ? initialSlug
             : previewSlug(data.title);
-    const initialImageIds = new Set(initialData.image_ids);
+    const initialImageSlugs = new Set(initialData.image_slugs);
     const hasChanges =
         data.title !== initialData.title ||
         data.description !== initialData.description ||
-        data.cover_image_id !== initialData.cover_image_id ||
-        data.image_ids.length !== initialImageIds.size ||
-        data.image_ids.some((id) => !initialImageIds.has(id));
+        data.cover_image_slug !== initialData.cover_image_slug ||
+        data.image_slugs.length !== initialImageSlugs.size ||
+        data.image_slugs.some((slug) => !initialImageSlugs.has(slug));
     const canSave = !processing && (saveMethod === 'post' || hasChanges);
-    const coverImage = images.find((image) => image.id === data.cover_image_id);
+    const coverImage = images.find(
+        (image) => image.slug === data.cover_image_slug,
+    );
     const coverPreview = coverImage?.url ?? coverImage?.thumbnail;
     const titleError =
         errors.title ??
         Object.entries(errors).find(([field]) => field === 'slug')?.[1];
     const imageErrors = Object.entries(errors).filter(
-        ([field]) => field === 'image_ids' || field.startsWith('image_ids.'),
+        ([field]) =>
+            field === 'image_slugs' || field.startsWith('image_slugs.'),
     );
 
     function submit(event: FormEvent<HTMLFormElement>) {
@@ -96,16 +99,16 @@ export default function PhotoBookForm({
         }
     }
 
-    function toggleImage(imageId: number, included: boolean) {
+    function toggleImage(imageSlug: string, included: boolean) {
         setData((current) => ({
             ...current,
-            image_ids: included
-                ? [...current.image_ids, imageId]
-                : current.image_ids.filter((id) => id !== imageId),
-            cover_image_id:
-                !included && current.cover_image_id === imageId
+            image_slugs: included
+                ? [...current.image_slugs, imageSlug]
+                : current.image_slugs.filter((slug) => slug !== imageSlug),
+            cover_image_slug:
+                !included && current.cover_image_slug === imageSlug
                     ? null
-                    : current.cover_image_id,
+                    : current.cover_image_slug,
         }));
     }
 
@@ -197,7 +200,7 @@ export default function PhotoBookForm({
                         </div>
                         <InputError
                             id="cover-image-error"
-                            message={errors.cover_image_id}
+                            message={errors.cover_image_slug}
                         />
                     </figure>
                 </div>
@@ -245,27 +248,27 @@ export default function PhotoBookForm({
                                     <tbody>
                                         {visibleImages.map((image) => {
                                             const included =
-                                                data.image_ids.includes(
-                                                    image.id,
+                                                data.image_slugs.includes(
+                                                    image.slug,
                                                 );
                                             const preview =
                                                 image.thumbnail ?? image.url;
 
                                             return (
                                                 <tr
-                                                    key={image.id}
+                                                    key={image.slug}
                                                     className="border-t"
                                                 >
                                                     <td className="p-3">
                                                         <input
                                                             type="checkbox"
-                                                            name="image_ids[]"
-                                                            value={image.id}
+                                                            name="image_slugs[]"
+                                                            value={image.slug}
                                                             aria-label={`Include ${image.title}`}
                                                             checked={included}
                                                             onChange={(event) =>
                                                                 toggleImage(
-                                                                    image.id,
+                                                                    image.slug,
                                                                     event.target
                                                                         .checked,
                                                                 )
@@ -293,26 +296,26 @@ export default function PhotoBookForm({
                                                     <td className="p-3">
                                                         <input
                                                             type="radio"
-                                                            name="cover_image_id"
-                                                            value={image.id}
+                                                            name="cover_image_slug"
+                                                            value={image.slug}
                                                             aria-label={`Use ${image.title} as the cover`}
                                                             aria-invalid={
-                                                                !!errors.cover_image_id
+                                                                !!errors.cover_image_slug
                                                             }
                                                             aria-describedby={
-                                                                errors.cover_image_id
+                                                                errors.cover_image_slug
                                                                     ? 'cover-image-error'
                                                                     : undefined
                                                             }
                                                             disabled={!included}
                                                             checked={
-                                                                data.cover_image_id ===
-                                                                image.id
+                                                                data.cover_image_slug ===
+                                                                image.slug
                                                             }
                                                             onChange={() =>
                                                                 setData(
-                                                                    'cover_image_id',
-                                                                    image.id,
+                                                                    'cover_image_slug',
+                                                                    image.slug,
                                                                 )
                                                             }
                                                         />

@@ -9,18 +9,19 @@ use Illuminate\Http\Resources\Json\JsonResource;
 /** @mixin PhotoBook */
 class PhotoBookEditResource extends JsonResource
 {
-    /** @return array{title: string, description: string, image_ids: list<int>, cover_image_id: int|null} */
+    /** @return array{title: string, description: string, image_slugs: list<string>, cover_image_slug: string|null} */
     public function toArray(Request $request): array
     {
-        $imageIds = array_values($this->images->pluck('id')->all());
+        $slugsById = [];
+        foreach ($this->images as $image) {
+            $slugsById[$image->id] = $image->slug;
+        }
 
         return [
             'title' => $this->title,
             'description' => $this->description,
-            'image_ids' => $imageIds,
-            'cover_image_id' => in_array($this->cover_image_id, $imageIds, true)
-                ? $this->cover_image_id
-                : null,
+            'image_slugs' => array_values($slugsById),
+            'cover_image_slug' => $slugsById[$this->cover_image_id] ?? null,
         ];
     }
 }

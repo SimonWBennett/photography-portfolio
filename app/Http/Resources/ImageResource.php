@@ -10,13 +10,13 @@ use Illuminate\Http\Resources\Json\JsonResource;
 /** @mixin Image */
 class ImageResource extends JsonResource
 {
-    /** @return array{id: int, title: string, status: value-of<ImageStatus>, thumbnail: string|null, url: string|null, alt_text: string|null, caption: string|null} */
+    /** @return array{slug: string, title: string, status: value-of<ImageStatus>, thumbnail: string|null, url: string|null, alt_text: string|null, caption: string|null} */
     public function toArray(Request $request): array
     {
         $media = $this->getFirstMedia('images');
 
         return [
-            'id' => $this->id,
+            'slug' => $this->slug,
             'title' => $this->title,
             'status' => $this->status->value,
             'thumbnail' => $media?->hasGeneratedConversion('thumbnail')

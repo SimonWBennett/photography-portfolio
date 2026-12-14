@@ -9,40 +9,29 @@ use Illuminate\Validation\ValidationException;
 class ValidatePhotoBookImagesAction
 {
     /**
-     * @param  array<array-key, mixed>  $imageIds
+     * @param  array<array-key, mixed>  $imageSlugs
      */
-    public function handle(array $imageIds, mixed $coverImageId): PhotoBookImageSelection
+    public function handle(array $imageSlugs, mixed $coverImageSlug): PhotoBookImageSelection
     {
-        $ids = [];
-        foreach ($imageIds as $imageId) {
-            $id = $this->imageId($imageId);
+        $slugs = array_filter($imageSlugs, is_string(...));
 
-            if ($id !== false) {
-                $ids[] = $id;
-            }
+        if (! array_is_list($imageSlugs) || count(array_unique($slugs)) !== count($imageSlugs)) {
+            throw ValidationException::withMessages(['image_slugs' => 'Select a list of distinct images.']);
         }
 
-        if (! array_is_list($imageIds) || count(array_unique($ids)) !== count($imageIds)) {
-            throw ValidationException::withMessages(['image_ids' => 'Select a list of distinct image IDs.']);
+        if ($coverImageSlug !== null && ! in_array($coverImageSlug, $slugs, true)) {
+            throw ValidationException::withMessages(['cover_image_slug' => 'The cover image must be one of the selected images.']);
         }
 
-        $cover = $coverImageId === null ? null : $this->imageId($coverImageId);
+        $idsBySlug = Image::query()->whereIn('slug', $slugs)->orderBy('id')->lockForUpdate()->pluck('id', 'slug')->all();
 
-        if ($cover === false || ($cover !== null && ! in_array($cover, $ids, true))) {
-            throw ValidationException::withMessages(['cover_image_id' => 'The cover image must be one of the selected images.']);
+        if (array_diff($slugs, array_keys($idsBySlug)) !== []) {
+            throw ValidationException::withMessages(['image_slugs' => 'One or more selected images are no longer available.']);
         }
 
-        $availableIds = Image::query()->whereKey($ids)->orderBy('id')->lockForUpdate()->pluck('id')->all();
-
-        if (array_diff($ids, $availableIds) !== []) {
-            throw ValidationException::withMessages(['image_ids' => 'One or more selected images are no longer available.']);
-        }
-
-        return new PhotoBookImageSelection($ids, $cover);
-    }
-
-    private function imageId(mixed $id): int|false
-    {
-        return is_int($id) || is_string($id) ? filter_var($id, FILTER_VALIDATE_INT) : false;
+        return new PhotoBookImageSelection(
+            array_map(fn (string $slug): int => $idsBySlug[$slug], array_values($slugs)),
+            is_string($coverImageSlug) ? $idsBySlug[$coverImageSlug] : null,
+        );
     }
 }

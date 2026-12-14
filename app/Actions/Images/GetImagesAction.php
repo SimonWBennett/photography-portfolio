@@ -10,7 +10,7 @@ use App\Models\Image;
 final class GetImagesAction
 {
     /**
-     * @return list<array{id: int, title: string, status: value-of<ImageStatus>, thumbnail: string|null, url: string|null, alt_text: string|null, caption: string|null}>
+     * @return list<array{slug: string, title: string, status: value-of<ImageStatus>, thumbnail: string|null, url: string|null, alt_text: string|null, caption: string|null}>
      */
     public function getAllImages(): array
     {
@@ -28,7 +28,7 @@ final class GetImagesAction
     }
 
     /**
-     * @return array{id: int, title: string, alt_text: string|null, caption: string|null, url: string|null, exif: array<array-key, mixed>|null}
+     * @return array{slug: string, title: string, alt_text: string|null, caption: string|null, url: string|null, exif: array<array-key, mixed>|null}
      */
     public function getImageForEdit(Image $image): array
     {

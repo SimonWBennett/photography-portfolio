@@ -12,12 +12,12 @@ class SavePhotoBookAction
     public function __construct(private ValidatePhotoBookImagesAction $validateImages) {}
 
     /**
-     * @param  array{title: string, slug: string, description: string, image_ids: list<int|string>, cover_image_id?: int|string|null}  $data
+     * @param  array{title: string, slug: string, description: string, image_slugs: list<string>, cover_image_slug?: string|null}  $data
      */
     public function handle(array $data): void
     {
         DB::transaction(function () use ($data): void {
-            $selection = $this->validateImages->handle($data['image_ids'], $data['cover_image_id'] ?? null);
+            $selection = $this->validateImages->handle($data['image_slugs'], $data['cover_image_slug'] ?? null);
 
             try {
                 $photoBook = PhotoBook::create([

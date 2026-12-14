@@ -20,8 +20,8 @@ it('creates, lists, edits and updates a photo book through the admin routes', fu
         'title' => 'Coast & Hills',
         'slug' => 'ignored-slug',
         'description' => 'A landscape collection',
-        'image_ids' => [(string) $cover->id, $other->id],
-        'cover_image_id' => $cover->id,
+        'image_slugs' => [$cover->slug, $other->slug],
+        'cover_image_slug' => $cover->slug,
     ])->assertRedirectToRoute('admin.photo-books.index');
 
     $book = PhotoBook::query()->sole();
@@ -44,8 +44,8 @@ it('creates, lists, edits and updates a photo book through the admin routes', fu
         ->assertInertia(fn (Assert $page) => $page->component('admin/photobooks/edit')
             ->where('slug', $book->slug)
             ->where('photoBook.title', 'Coast & Hills')
-            ->where('photoBook.cover_image_id', $cover->id)
-            ->has('photoBook.image_ids', 2)
+            ->where('photoBook.cover_image_slug', $cover->slug)
+            ->has('photoBook.image_slugs', 2)
             ->has('images', 2));
 
     $updateUrl = route('admin.photo-books.update', ['slug' => $book->slug]);
@@ -53,8 +53,8 @@ it('creates, lists, edits and updates a photo book through the admin routes', fu
         'title' => 'Only Hills',
         'description' => 'Updated collection',
         'slug' => 'attempted-rename',
-        'image_ids' => [$other->id],
-        'cover_image_id' => (string) $other->id,
+        'image_slugs' => [$other->slug],
+        'cover_image_slug' => $other->slug,
     ])->assertRedirectToRoute('admin.photo-books.index');
 
     $book->refresh();
@@ -65,7 +65,7 @@ it('creates, lists, edits and updates a photo book through the admin routes', fu
         ->and($book->images()->sole()->is($other))->toBeTrue();
 
     $this->putJson($updateUrl, [
-        'title' => 'Empty', 'description' => 'No images yet', 'image_ids' => [],
+        'title' => 'Empty', 'description' => 'No images yet', 'image_slugs' => [],
     ])->assertRedirectToRoute('admin.photo-books.index');
 
     expect($book->refresh()->cover_image_id)->toBeNull()
@@ -74,7 +74,7 @@ it('creates, lists, edits and updates a photo book through the admin routes', fu
 
 it('rejects malformed data on both write routes without changing the book', function (array $overrides, string $error) {
     $book = PhotoBook::create(['title' => 'Original', 'slug' => 'original', 'description' => 'Original description']);
-    $payload = array_replace(['title' => 'New book', 'description' => 'Description', 'image_ids' => []], $overrides);
+    $payload = array_replace(['title' => 'New book', 'description' => 'Description', 'image_slugs' => []], $overrides);
 
     $this->postJson(route('admin.photo-books.store'), $payload)->assertUnprocessable()->assertJsonValidationErrors($error);
     $this->putJson(route('admin.photo-books.update', $book->slug), $payload)->assertUnprocessable()->assertJsonValidationErrors($error);
@@ -87,34 +87,35 @@ it('rejects malformed data on both write routes without changing the book', func
     'array title' => [['title' => ['unexpected']], 'title'],
     'long title' => [['title' => str_repeat('a', 256)], 'title'],
     'empty description' => [['description' => ''], 'description'],
-    'missing list' => [['image_ids' => null], 'image_ids'],
-    'scalar list' => [['image_ids' => '1'], 'image_ids'],
-    'keyed list' => [['image_ids' => ['first' => 1]], 'image_ids'],
-    'nested list' => [['image_ids' => [[1]]], 'image_ids.0'],
-    'boolean ID' => [['image_ids' => [true]], 'image_ids.0'],
-    'fractional ID' => [['image_ids' => [1.5]], 'image_ids.0'],
-    'unknown ID' => [['image_ids' => [999]], 'image_ids.0'],
-    'invalid cover' => [['cover_image_id' => ['unexpected']], 'cover_image_id'],
-    'boolean cover' => [['cover_image_id' => true], 'cover_image_id'],
-    'unselected cover' => [['cover_image_id' => 999], 'cover_image_id'],
+    'missing list' => [['image_slugs' => null], 'image_slugs'],
+    'scalar list' => [['image_slugs' => '1'], 'image_slugs'],
+    'keyed list' => [['image_slugs' => ['first' => 1]], 'image_slugs'],
+    'nested list' => [['image_slugs' => [[1]]], 'image_slugs.0'],
+    'boolean ID' => [['image_slugs' => [true]], 'image_slugs.0'],
+    'fractional ID' => [['image_slugs' => [1.5]], 'image_slugs.0'],
+    'numeric ID' => [['image_slugs' => [999]], 'image_slugs.0'],
+    'unknown slug' => [['image_slugs' => ['unknown-photo']], 'image_slugs.0'],
+    'invalid cover' => [['cover_image_slug' => ['unexpected']], 'cover_image_slug'],
+    'boolean cover' => [['cover_image_slug' => true], 'cover_image_slug'],
+    'unselected cover' => [['cover_image_slug' => 'unknown-photo'], 'cover_image_slug'],
 ]);
 
 it('rejects repeated and deleted image selections', function () {
     $image = Image::create(['filename' => 'cover.jpg', 'title' => 'Cover']);
     $payload = ['title' => 'Album', 'description' => 'Description'];
 
-    $this->postJson(route('admin.photo-books.store'), $payload + ['image_ids' => [$image->id, (string) $image->id]])
-        ->assertUnprocessable()->assertJsonValidationErrors('image_ids.0');
+    $this->postJson(route('admin.photo-books.store'), $payload + ['image_slugs' => [$image->slug, $image->slug]])
+        ->assertUnprocessable()->assertJsonValidationErrors('image_slugs.0');
 
     $image->delete();
-    $this->postJson(route('admin.photo-books.store'), $payload + ['image_ids' => [$image->id], 'cover_image_id' => $image->id])
-        ->assertUnprocessable()->assertJsonValidationErrors('image_ids.0');
+    $this->postJson(route('admin.photo-books.store'), $payload + ['image_slugs' => [$image->slug], 'cover_image_slug' => $image->slug])
+        ->assertUnprocessable()->assertJsonValidationErrors('image_slugs.0');
 
     $this->assertDatabaseCount('photo_books', 0);
 });
 
 it('rejects unusable and reserved generated slugs', function () {
-    $payload = ['description' => 'Description', 'image_ids' => []];
+    $payload = ['description' => 'Description', 'image_slugs' => []];
 
     $this->postJson(route('admin.photo-books.store'), $payload + ['title' => '!!!'])
         ->assertUnprocessable()->assertJsonValidationErrors('slug');

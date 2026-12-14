@@ -3,10 +3,13 @@
 namespace App\Models;
 
 use App\Enums\ImageStatus;
+use App\Support\TitleSlug;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Validation\ValidationException;
 use Spatie\Image\Enums\Fit;
 use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
@@ -28,6 +31,24 @@ class Image extends Model implements HasMedia
         'featured',
         'sort_order',
     ];
+
+    /** @return Attribute<string, string> */
+    protected function title(): Attribute
+    {
+        return Attribute::set(function (string $title): array {
+            $slug = TitleSlug::from($title);
+            if ($slug === '') {
+                throw ValidationException::withMessages(['title' => 'Enter a title that can be used to generate a slug.']);
+            }
+
+            return ['title' => $title, 'slug' => $slug];
+        });
+    }
+
+    public function getRouteKeyName(): string
+    {
+        return 'slug';
+    }
 
     protected function casts(): array
     {

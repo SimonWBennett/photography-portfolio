@@ -12,10 +12,10 @@ final class DeleteImagesAction
     }
 
     /**
-     * @param  array<int, int>  $ids
+     * @param  list<string>  $slugs
      */
-    public function deleteSelectedImages(array $ids): void
+    public function deleteSelectedImages(array $slugs): void
     {
-        Image::query()->whereIn('id', $ids)->delete();
+        Image::query()->whereIn('slug', $slugs)->delete();
     }
 }
