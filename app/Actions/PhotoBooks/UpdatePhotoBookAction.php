@@ -12,21 +12,21 @@ class UpdatePhotoBookAction
     /**
      * @param  array{title: string, description: string, image_slugs: list<string>, cover_image_slug?: string|null, published?: bool}  $data
      */
-    public function handle(string $slug, array $data): void
+    public function handle(PhotoBook $photoBook, array $data): void
     {
-        DB::transaction(function () use ($slug, $data): void {
-            $photoBook = PhotoBook::query()->where('slug', $slug)->lockForUpdate()->firstOrFail();
+        DB::transaction(function () use ($photoBook, $data): void {
+            $lockedBook = PhotoBook::query()->lockForUpdate()->findOrFail($photoBook->id);
 
             $selection = $this->validateImages->handle($data['image_slugs'], $data['cover_image_slug'] ?? null);
 
-            $photoBook->update([
+            $lockedBook->update([
                 'title' => $data['title'],
                 'description' => $data['description'],
-                'published' => $data['published'] ?? $photoBook->published,
+                'published' => $data['published'] ?? $lockedBook->published,
                 'cover_image_id' => $selection->coverImageId,
             ]);
 
-            $photoBook->images()->sync($selection->imageIds);
+            $lockedBook->images()->sync($selection->imageIds);
         });
     }
 }

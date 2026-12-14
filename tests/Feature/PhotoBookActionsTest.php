@@ -45,7 +45,7 @@ it('rejects invalid selections in the write actions and preserves the existing b
         $data = ['title' => 'Changed', 'description' => 'New description', 'image_slugs' => $ids, 'cover_image_slug' => $cover];
 
         expect(fn () => $save->handle($data + ['slug' => 'new']))->toThrow(ValidationException::class)
-            ->and(fn () => $update->handle($book->slug, $data))->toThrow(ValidationException::class);
+            ->and(fn () => $update->handle($book, $data))->toThrow(ValidationException::class);
     }
 
     expect(PhotoBook::query()->count())->toBe(1)
@@ -63,16 +63,16 @@ it('ignores covers outside the book and excludes soft-deleted images from both r
     $get = app(GetPhotoBookAction::class);
     $list = app(GetPhotoBooksAction::class);
 
-    expect($get->handle($book->slug)['cover_image_slug'])->toBeNull()
+    expect($get->handle($book)['cover_image_slug'])->toBeNull()
         ->and($list->handle()[0]['cover_alt'])->toBeNull();
 
     $book->images()->attach($cover);
-    expect($get->handle($book->slug)['cover_image_slug'])->toBe($cover->slug)
+    expect($get->handle($book)['cover_image_slug'])->toBe($cover->slug)
         ->and($list->handle()[0]['cover_alt'])->toBe('Cover title');
 
     $cover->delete();
-    expect($get->handle($book->slug)['cover_image_slug'])->toBeNull()
-        ->and($get->handle($book->slug)['image_slugs'])->toBe([])
+    expect($get->handle($book)['cover_image_slug'])->toBeNull()
+        ->and($get->handle($book)['image_slugs'])->toBe([])
         ->and($list->handle()[0]['cover_alt'])->toBeNull()
         ->and($list->handle()[0]['images_count'])->toBe(0);
 });

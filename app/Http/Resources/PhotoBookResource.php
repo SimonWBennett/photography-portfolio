@@ -25,7 +25,7 @@ class PhotoBookResource extends JsonResource
             'images_count' => $this->images_count,
             'cover_url' => $cover?->thumbnailUrl() ?? $cover?->previewUrl(),
             'cover_alt' => $cover?->alt_text ?: $cover?->title,
-            'edit_url' => route('admin.photo-books.edit', ['slug' => $this->slug], absolute: false),
+            'edit_url' => route('admin.photo-books.edit', $this->resource, absolute: false),
         ];
     }
 }

@@ -32,7 +32,8 @@ it('creates, lists, edits and updates a photo book through the admin routes', fu
         ->and($cover->photoBooks()->sole()->is($book))->toBeTrue()
         ->and($cover->coveredPhotoBooks()->sole()->is($book))->toBeTrue();
 
-    $editUrl = route('admin.photo-books.edit', ['slug' => $book->slug], false);
+    $editUrl = route('admin.photo-books.edit', ['photoBook' => $book->slug], false);
+    $updateUrl = route('admin.photo-books.update', ['photoBook' => $book->slug], false);
     $this->get(route('admin.photo-books.index'))
         ->assertInertia(fn (Assert $page) => $page->component('admin/photobooks/index')
             ->has('photoBooks', 1)
@@ -43,12 +44,12 @@ it('creates, lists, edits and updates a photo book through the admin routes', fu
     $this->get($editUrl.'?slug=unrelated')
         ->assertInertia(fn (Assert $page) => $page->component('admin/photobooks/edit')
             ->where('slug', $book->slug)
+            ->where('saveUrl', $updateUrl)
             ->where('photoBook.title', 'Coast & Hills')
             ->where('photoBook.cover_image_slug', $cover->slug)
             ->has('photoBook.image_slugs', 2)
             ->has('images.data', 2));
 
-    $updateUrl = route('admin.photo-books.update', ['slug' => $book->slug]);
     $this->putJson($updateUrl, [
         'title' => 'Only Hills',
         'description' => 'Updated collection',
@@ -134,6 +135,11 @@ it('rejects unusable and reserved generated slugs', function () {
     $this->get(route('admin.photo-books.index'))
         ->assertInertia(fn (Assert $page) => $page->has('photoBooks', 0));
     $this->assertSoftDeleted($book);
+});
+
+it('returns 404 for missing photo books before rendering or validating updates', function () {
+    $this->getJson(route('admin.photo-books.edit', 'missing'))->assertNotFound();
+    $this->putJson(route('admin.photo-books.update', 'missing'))->assertNotFound();
 });
 
 it('requires authentication to read or write photo books', function () {

@@ -2,22 +2,22 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
+#[Fillable([
+    'title',
+    'slug',
+    'description',
+    'published',
+    'cover_image_id',
+])]
 class PhotoBook extends Model
 {
     use SoftDeletes;
-
-    protected $fillable = [
-        'title',
-        'slug',
-        'description',
-        'published',
-        'cover_image_id',
-    ];
 
     protected function casts(): array
     {
