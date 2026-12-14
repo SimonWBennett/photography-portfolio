@@ -62,8 +62,22 @@ it('keeps focus on the gallery opener and browses large conversions', function (
 
 it('allows keeping or discarding unsaved photo edits', function () {
     $this->actingAs(User::factory()->create());
-    Image::create(['title' => 'Lake', 'filename' => 'lake.jpg']);
-    visit('/admin/photos/lake/edit')->type('#title', 'Pond')->click('Cancel')
-        ->assertSee('Discard unsaved changes?')->click('Keep editing')->assertValue('#title', 'Pond')
-        ->click('Cancel')->click('Discard changes')->assertSee('Lake');
+    $image = Image::create(['title' => 'Lake', 'filename' => 'lake.jpg']);
+    $page = visit('/admin/photos/lake/edit');
+
+    $page->type('#title', 'Pond')
+        ->click('Cancel')
+        ->assertSee('Discard unsaved changes?')
+        ->click('Keep editing')
+        ->assertNotPresent('[role="dialog"]')
+        ->assertPathIs('/admin/photos/lake/edit')
+        ->assertValue('#title', 'Pond');
+
+    $page->click('Cancel')
+        ->assertSee('Discard unsaved changes?')
+        ->click('Discard changes')
+        ->assertPathIs('/admin/photos')
+        ->assertSee('Lake');
+
+    expect($image->refresh()->title)->toBe('Lake');
 });
