@@ -17,7 +17,7 @@ class ImageEditResource extends JsonResource
             'title' => $this->title,
             'alt_text' => $this->alt_text,
             'caption' => $this->caption,
-            'url' => $this->getFirstMedia('images')?->getFullUrl(),
+            'url' => $this->resource->previewUrl(),
             'exif' => $this->exif_data,
         ];
     }

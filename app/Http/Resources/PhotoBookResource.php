@@ -17,16 +17,13 @@ class PhotoBookResource extends JsonResource
     public function toArray(Request $request): array
     {
         $cover = $this->getAttribute('has_selected_cover') ? $this->coverImage : null;
-        $media = $cover?->getFirstMedia('images');
 
         return [
             'id' => $this->id,
             'title' => $this->title,
             'description' => $this->description,
             'images_count' => $this->images_count,
-            'cover_url' => $media?->hasGeneratedConversion('thumbnail')
-                ? $media->getFullUrl('thumbnail')
-                : $media?->getFullUrl(),
+            'cover_url' => $cover?->thumbnailUrl() ?? $cover?->previewUrl(),
             'cover_alt' => $cover?->alt_text ?: $cover?->title,
             'edit_url' => route('admin.photo-books.edit', ['slug' => $this->slug], absolute: false),
         ];

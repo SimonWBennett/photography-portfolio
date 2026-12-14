@@ -8,7 +8,7 @@ use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
-class StoreImageRequest extends FormRequest
+class SaveImageRequest extends FormRequest
 {
     /**
      * Determine if the user is authorized to make this request.
@@ -38,7 +38,7 @@ class StoreImageRequest extends FormRequest
         }
 
         return [
-            'image' => ['required', 'image', 'mimes:jpg,jpeg', 'max:25600'],
+            'image' => [$image instanceof Image ? 'nullable' : 'required', 'image', 'mimes:jpg,jpeg', 'max:25600'],
             'title' => ['required', 'string', 'max:255'],
             'slug' => ['bail', 'required', 'string', 'max:255', $uniqueSlug],
             'alt_text' => ['nullable', 'string'],

@@ -40,7 +40,7 @@ it('persists only the selected photo information tags', function () {
         ."\xFF\xE1".pack('n', strlen($exif) + 2).$exif.substr($jpeg, 2));
 
     $result = app(ImageUploadAction::class)->stageImageFile($file, 'Metadata photo');
-    $metadata = $result['image']->fresh()->exif_data;
+    $metadata = $result->fresh()->exif_data;
 
     expect($metadata)->toBe(['IFD0.Make' => 'Camera']);
 });

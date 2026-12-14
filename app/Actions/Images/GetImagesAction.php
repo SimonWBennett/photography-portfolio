@@ -2,29 +2,36 @@
 
 namespace App\Actions\Images;
 
-use App\Enums\ImageStatus;
 use App\Http\Resources\ImageEditResource;
+use App\Http\Resources\ImageOptionResource;
 use App\Http\Resources\ImageResource;
 use App\Models\Image;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
 final class GetImagesAction
 {
-    /**
-     * @return list<array{slug: string, title: string, status: value-of<ImageStatus>, thumbnail: string|null, url: string|null, alt_text: string|null, caption: string|null}>
-     */
-    public function getAllImages(): array
-    {
-        $images = Image::query()
-            ->with('media')
-            ->orderBy('id')
-            ->get();
+    private const int PAGE_SIZE = 6;
 
-        $items = [];
-        foreach ($images as $image) {
-            $items[] = ImageResource::make($image)->toArray(request());
+    public function paginate(bool $selector = false): AnonymousResourceCollection
+    {
+        $query = Image::query()->select(['id', 'slug', 'title'])->orderBy('id');
+
+        if ($selector) {
+            $search = request()->string('search')->trim()->limit(255, '')->toString();
+            if ($search !== '') {
+                $query->whereLike('title', '%'.$search.'%');
+            }
+        } else {
+            $query->addSelect(['status', 'alt_text', 'caption']);
         }
 
-        return $items;
+        $total = $query->count();
+        $last = max(1, (int) ceil($total / self::PAGE_SIZE));
+        $page = request()->query('page');
+        $number = $page === 'last' ? $last : min($last, max(1, (int) filter_var($page, FILTER_VALIDATE_INT)));
+        $images = $query->with('media')->paginate(self::PAGE_SIZE, page: $number, total: $total)->withQueryString();
+
+        return $selector ? ImageOptionResource::collection($images) : ImageResource::collection($images);
     }
 
     /**

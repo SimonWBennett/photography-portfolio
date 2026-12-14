@@ -7,6 +7,10 @@ type Photo = {
     slug: string;
     url: string;
     original_url: string;
+    lightbox_url: string;
+    srcset: string | null;
+    width: number | null;
+    height: number | null;
     alt: string;
     caption: string | null;
 };
@@ -20,7 +24,9 @@ function Photograph({
     isCover?: boolean;
     onOpen: (button: HTMLButtonElement) => void;
 }) {
-    const [isLandscape, setIsLandscape] = useState(false);
+    const [isLandscape, setIsLandscape] = useState(
+        (photo.width ?? 0) > (photo.height ?? 0),
+    );
     const columnSpan = isCover
         ? 'col-span-full'
         : isLandscape
@@ -38,6 +44,17 @@ function Photograph({
             >
                 <img
                     src={photo.url}
+                    srcSet={photo.srcset ?? undefined}
+                    sizes={
+                        isCover
+                            ? '(min-width: 1024px) 976px, 100vw'
+                            : isLandscape
+                              ? '(min-width: 1024px) 472px, (min-width: 768px) 66vw, 100vw'
+                              : '(min-width: 1024px) 220px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw'
+                    }
+                    fetchPriority={isCover ? 'high' : 'auto'}
+                    width={photo.width ?? undefined}
+                    height={photo.height ?? undefined}
                     alt={photo.alt}
                     loading={isCover ? 'eager' : 'lazy'}
                     onLoad={
@@ -164,7 +181,7 @@ export default function Show({
                         <figure className="min-w-0">
                             <img
                                 key={selectedPhoto.slug}
-                                src={selectedPhoto.original_url}
+                                src={selectedPhoto.lightbox_url}
                                 alt={selectedPhoto.alt}
                                 className="mx-auto block max-h-[calc(100dvh-10rem)] max-w-full object-contain"
                             />
@@ -185,6 +202,14 @@ export default function Show({
                             >
                                 <ChevronLeft aria-hidden="true" />
                             </button>
+                        )}
+                        {selectedPhoto && (
+                            <a
+                                className="text-sm underline"
+                                href={selectedPhoto.original_url}
+                            >
+                                Original JPEG
+                            </a>
                         )}
                         <span
                             aria-live="polite"

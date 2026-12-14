@@ -10,6 +10,7 @@
         "format:check": "prettier --check resources/",
         "lint": "eslint . --fix",
         "lint:check": "eslint .",
+        "test": "node --test tests/menu-order.test.mjs",
         "types:check": "tsc --noEmit"
     },
     "devDependencies": {

@@ -13,16 +13,9 @@ class ImageResource extends JsonResource
     /** @return array{slug: string, title: string, status: value-of<ImageStatus>, thumbnail: string|null, url: string|null, alt_text: string|null, caption: string|null} */
     public function toArray(Request $request): array
     {
-        $media = $this->getFirstMedia('images');
-
         return [
-            'slug' => $this->slug,
-            'title' => $this->title,
+            ...ImageOptionResource::make($this->resource)->toArray($request),
             'status' => $this->status->value,
-            'thumbnail' => $media?->hasGeneratedConversion('thumbnail')
-                ? $media->getFullUrl('thumbnail')
-                : null,
-            'url' => $media?->getFullUrl(),
             'alt_text' => $this->alt_text,
             'caption' => $this->caption,
         ];

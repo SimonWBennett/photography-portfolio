@@ -11,6 +11,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\PhotoBooks\CreatePhotoBookRequest;
 use App\Http\Requests\Admin\PhotoBooks\EditPhotoBookRequest;
 use App\Http\Requests\Admin\PhotoBooks\UpdatePhotoBookRequest;
+use App\Support\TitleSlug;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -28,12 +29,16 @@ class PhotoBookController extends Controller
 
     public function create(GetImagesAction $getImages): Response
     {
-        $images = $getImages->getAllImages();
-
         return Inertia::render(
             'admin/photobooks/create',
             [
-                'images' => $images,
+                'search' => fn () => request()->string('search')->toString(),
+                'images' => fn () => $getImages->paginate(selector: true),
+                'previewSlug' => Inertia::optional(function () {
+                    $title = request()->string('title')->limit(255, '')->toString();
+
+                    return ['title' => $title, 'slug' => TitleSlug::from($title)];
+                }),
             ]
         );
     }
@@ -50,9 +55,10 @@ class PhotoBookController extends Controller
         $slug = $request->validated('slug');
 
         return Inertia::render('admin/photobooks/edit', [
-            'photoBook' => $getPhotoBook->handle($slug),
+            'photoBook' => fn () => $getPhotoBook->handle($slug),
             'slug' => $slug,
-            'images' => $getImages->getAllImages(),
+            'search' => fn () => request()->string('search')->toString(),
+            'images' => fn () => $getImages->paginate(selector: true),
             'saveUrl' => route('admin.photo-books.update', ['slug' => $slug], absolute: false),
         ]);
     }

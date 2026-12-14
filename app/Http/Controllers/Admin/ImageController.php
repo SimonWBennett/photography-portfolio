@@ -8,9 +8,7 @@ use App\Actions\Images\ImageUploadAction;
 use App\Actions\Images\UpdateImageAction;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\Images\DeleteSelectedImagesRequest;
-use App\Http\Requests\Admin\Images\IndexImagesRequest;
-use App\Http\Requests\Admin\Images\StoreImageRequest;
-use App\Http\Requests\Admin\Images\UpdateImageRequest;
+use App\Http\Requests\Admin\Images\SaveImageRequest;
 use App\Models\Image;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
@@ -18,13 +16,10 @@ use Inertia\Response;
 
 class ImageController extends Controller
 {
-    public function index(IndexImagesRequest $request, GetImagesAction $getImagesAction): Response
+    public function index(GetImagesAction $getImagesAction): Response
     {
-        $images = $getImagesAction->getAllImages();
-
         return Inertia::render('admin/photos/index', [
-            'images' => $images,
-            'showLastPage' => $request->validated('page') === 'last',
+            'images' => fn () => $getImagesAction->paginate(),
         ]);
     }
 
@@ -44,17 +39,17 @@ class ImageController extends Controller
     {
         $deleteImagesAction->deleteImage($image);
 
-        return to_route('admin.photos.index');
+        return to_route('admin.photos.index', request()->only('page'));
     }
 
     public function deleteSelected(DeleteSelectedImagesRequest $request, DeleteImagesAction $deleteImagesAction): RedirectResponse
     {
         $deleteImagesAction->deleteSelectedImages($request->validated('slugs'));
 
-        return to_route('admin.photos.index');
+        return to_route('admin.photos.index', request()->only('page'));
     }
 
-    public function update(UpdateImageRequest $request, Image $image, UpdateImageAction $updateImageAction): RedirectResponse
+    public function update(SaveImageRequest $request, Image $image, UpdateImageAction $updateImageAction): RedirectResponse
     {
         $validated = $request->validated();
 
@@ -69,7 +64,7 @@ class ImageController extends Controller
         return to_route('admin.photos.index');
     }
 
-    public function store(StoreImageRequest $request, ImageUploadAction $imageUpload): RedirectResponse
+    public function store(SaveImageRequest $request, ImageUploadAction $imageUpload): RedirectResponse
     {
         $validated = $request->validated();
 

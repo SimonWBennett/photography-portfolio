@@ -2,6 +2,8 @@ import { Head, Link, router } from '@inertiajs/react';
 import { useEcho } from '@laravel/echo-react';
 import { useEffect, useState } from 'react';
 import ConfirmDeleteButton from '@/components/confirm-delete-button';
+import ImagePagination from '@/components/image-pagination';
+import type { ImagePage, ImageOption } from '@/components/image-pagination';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
@@ -12,12 +14,8 @@ import {
     upload,
 } from '@/routes/admin/photos';
 
-type Image = {
-    slug: string;
-    title: string;
+type Image = ImageOption & {
     status: 'staged' | 'processing' | 'complete' | 'failed';
-    thumbnail: string | null;
-    url: string | null;
     alt_text: string | null;
     caption: string | null;
 };
@@ -26,21 +24,20 @@ function refreshImages() {
     router.reload({ only: ['images'] });
 }
 
-export default function Index({
-    images,
-    showLastPage,
-}: {
-    images: Image[];
-    showLastPage: boolean;
-}) {
-    const totalPages = Math.max(1, Math.ceil(images.length / 6));
-    const [page, setPage] = useState(() => (showLastPage ? totalPages : 1));
-    const currentPage = Math.min(page, totalPages);
-    const visibleImages = images.slice((currentPage - 1) * 6, currentPage * 6);
+export default function Index({ images }: { images: ImagePage<Image> }) {
+    const visibleImages = images.data;
+    const currentPage = images.meta.current_page;
+    function setPage(page: number) {
+        router.get(
+            window.location.pathname,
+            { page },
+            { only: ['images'], preserveScroll: true, preserveState: true },
+        );
+    }
     const [previewPhotoSlug, setPreviewPhotoSlug] = useState<string | null>(
         null,
     );
-    const previewPhoto = images.find(
+    const previewPhoto = visibleImages.find(
         (image) => image.slug === previewPhotoSlug,
     );
     const [selectedPhotoSlugs, setSelectedPhotoSlugs] = useState<string[]>([]);
@@ -48,18 +45,14 @@ export default function Index({
         selectedPhotoSlugs.includes(image.slug),
     ).length;
     const [isDeletingSelected, setIsDeletingSelected] = useState(false);
-    const selectedImages = images.filter((image) =>
-        selectedPhotoSlugs.includes(image.slug),
-    );
-    const hasSelectedPhotos = selectedImages.length > 0;
-
+    const hasSelectedPhotos = selectedPhotoSlugs.length > 0;
     function removeSelectedPhotos() {
         if (!hasSelectedPhotos || isDeletingSelected) {
             return;
         }
 
         router.delete(deleteSelected().url, {
-            data: { slugs: selectedImages.map((image) => image.slug) },
+            data: { slugs: selectedPhotoSlugs, page: currentPage },
             preserveScroll: true,
             onStart: () => setIsDeletingSelected(true),
             onSuccess: () => setSelectedPhotoSlugs([]),
@@ -67,10 +60,15 @@ export default function Index({
         });
     }
 
-    const { channel } = useEcho(
+    const { channel } = useEcho<{ imageSlug: string }>(
         'admin.images',
         'ImageStatusUpdated',
-        refreshImages,
+        ({ imageSlug }) => {
+            if (visibleImages.some((image) => image.slug === imageSlug)) {
+                refreshImages();
+            }
+        },
+        [visibleImages],
     );
 
     useEffect(() => {
@@ -87,7 +85,7 @@ export default function Index({
         };
     }, [channel]);
 
-    if (images.length === 0) {
+    if (visibleImages.length === 0) {
         return (
             <div className="flex min-h-[calc(100svh-4rem)] flex-col p-6">
                 <Head title="Photos" />
@@ -129,11 +127,11 @@ export default function Index({
                             isDeletingSelected
                                 ? 'Deleting…'
                                 : hasSelectedPhotos
-                                  ? `Delete ${selectedImages.length} Photos`
+                                  ? `Delete ${selectedPhotoSlugs.length} Photos`
                                   : 'Delete Selected'
                         }
                         title="Delete selected photos?"
-                        description={`You are about to delete ${selectedImages.length} selected ${selectedImages.length === 1 ? 'photo' : 'photos'}.`}
+                        description={`You are about to delete ${selectedPhotoSlugs.length} selected ${selectedPhotoSlugs.length === 1 ? 'photo' : 'photos'}.`}
                         disabled={!hasSelectedPhotos || isDeletingSelected}
                         onConfirm={removeSelectedPhotos}
                     />
@@ -278,6 +276,23 @@ export default function Index({
                                                 router.delete(
                                                     deleteMethod(image.slug)
                                                         .url,
+                                                    {
+                                                        data: {
+                                                            page: currentPage,
+                                                        },
+                                                        preserveScroll: true,
+                                                        onSuccess: () =>
+                                                            setSelectedPhotoSlugs(
+                                                                (slugs) =>
+                                                                    slugs.filter(
+                                                                        (
+                                                                            slug,
+                                                                        ) =>
+                                                                            slug !==
+                                                                            image.slug,
+                                                                    ),
+                                                            ),
+                                                    },
                                                 )
                                             }
                                         />
@@ -288,55 +303,12 @@ export default function Index({
                     </tbody>
                 </table>
             </div>
-            {totalPages > 1 && (
-                <nav
-                    aria-label="Photo pagination"
-                    className="mt-6 flex flex-wrap items-center justify-between gap-4"
-                >
-                    <p className="text-sm text-muted-foreground">
-                        Showing {(currentPage - 1) * 6 + 1}–
-                        {Math.min(currentPage * 6, images.length)} of{' '}
-                        {images.length} photos
-                    </p>
-                    <div className="flex flex-wrap items-center gap-3">
-                        <Button
-                            variant="outline"
-                            disabled={currentPage === 1 || isDeletingSelected}
-                            onClick={() => setPage(1)}
-                        >
-                            First
-                        </Button>
-                        <Button
-                            variant="outline"
-                            disabled={currentPage === 1 || isDeletingSelected}
-                            onClick={() => setPage(currentPage - 1)}
-                        >
-                            Previous
-                        </Button>
-                        <span className="text-sm">
-                            Page {currentPage} of {totalPages}
-                        </span>
-                        <Button
-                            variant="outline"
-                            disabled={
-                                currentPage === totalPages || isDeletingSelected
-                            }
-                            onClick={() => setPage(currentPage + 1)}
-                        >
-                            Next
-                        </Button>
-                        <Button
-                            variant="outline"
-                            disabled={
-                                currentPage === totalPages || isDeletingSelected
-                            }
-                            onClick={() => setPage(totalPages)}
-                        >
-                            Last
-                        </Button>
-                    </div>
-                </nav>
-            )}
+            <ImagePagination
+                label="Photo pagination"
+                meta={images.meta}
+                setPage={setPage}
+                disabled={isDeletingSelected}
+            />
             <Dialog
                 open={Boolean(previewPhoto?.url)}
                 onOpenChange={(open) => {

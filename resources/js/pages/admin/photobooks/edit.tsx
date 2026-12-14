@@ -1,18 +1,18 @@
+import type { ImagePage, ImageOption } from '@/components/image-pagination';
 import PhotoBookForm from '@/components/photo-book-form';
-import type {
-    PhotoBookFormData,
-    PhotoBookImage,
-} from '@/components/photo-book-form';
+import type { PhotoBookFormData } from '@/components/photo-book-form';
 
 export default function Edit({
-    photoBook,
+    photoBook: { cover, ...photoBook },
+    search,
     slug,
     images,
     saveUrl,
 }: {
-    photoBook: PhotoBookFormData;
+    photoBook: PhotoBookFormData & { cover: ImageOption | null };
     slug: string;
-    images: PhotoBookImage[];
+    images: ImagePage;
+    search: string;
     saveUrl: string;
 }) {
     return (
@@ -20,6 +20,8 @@ export default function Edit({
             key={saveUrl}
             heading="Edit Photo Book"
             images={images}
+            search={search}
+            initialCover={cover}
             initialData={photoBook}
             initialSlug={slug}
             saveUrl={saveUrl}

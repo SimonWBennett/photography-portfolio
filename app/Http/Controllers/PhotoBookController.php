@@ -21,15 +21,13 @@ class PhotoBookController extends Controller
         return Inertia::render('photobooks/index', [
             'photoBooks' => $books->map(function (PhotoBook $book): array {
                 $cover = $book->getAttribute('has_selected_cover') ? $book->coverImage : null;
-                $media = $cover?->getFirstMedia('images');
 
                 return [
                     'slug' => $book->slug,
                     'title' => $book->title,
                     'description' => $book->description,
-                    'cover_url' => $media?->hasGeneratedConversion('medium')
-                        ? $media->getFullUrl('medium')
-                        : $media?->getFullUrl(),
+                    'cover_url' => $cover?->previewUrl(),
+                    'cover_srcset' => $cover?->sourceSet(),
                     'cover_alt' => $cover?->alt_text ?: $cover?->title,
                 ];
             })->all(),
@@ -54,10 +52,15 @@ class PhotoBookController extends Controller
             }
 
             $isCover = $image->id === $photoBook->cover_image_id;
-            $conversion = $isCover ? 'large' : 'medium';
+
+            $lightboxUrl = $media->getAvailableFullUrl(['large', 'medium', 'small']);
             $photo = [
                 'slug' => $image->slug,
-                'url' => $media->hasGeneratedConversion($conversion) ? $media->getFullUrl($conversion) : $media->getFullUrl(),
+                'url' => $isCover ? $lightboxUrl : $media->getAvailableFullUrl(['small', 'medium', 'large']),
+                'srcset' => $image->sourceSet(),
+                'width' => $media->getCustomProperty('width'),
+                'height' => $media->getCustomProperty('height'),
+                'lightbox_url' => $lightboxUrl,
                 'original_url' => $media->getFullUrl(),
                 'alt' => $image->alt_text ?: $image->title,
                 'caption' => $image->caption,

@@ -6,6 +6,7 @@ type PhotoBook = {
     title: string;
     description: string;
     cover_url: string | null;
+    cover_srcset: string | null;
     cover_alt: string | null;
 };
 
@@ -23,7 +24,7 @@ export default function Index({ photoBooks }: { photoBooks: PhotoBook[] }) {
                 </p>
             ) : (
                 <ul className="grid gap-x-8 gap-y-10 sm:grid-cols-2">
-                    {photoBooks.map((book) => (
+                    {photoBooks.map((book, index) => (
                         <li key={book.slug}>
                             <article>
                                 <Link
@@ -34,7 +35,16 @@ export default function Index({ photoBooks }: { photoBooks: PhotoBook[] }) {
                                         <img
                                             src={book.cover_url}
                                             alt={book.cover_alt ?? ''}
-                                            loading="lazy"
+                                            srcSet={
+                                                book.cover_srcset ?? undefined
+                                            }
+                                            sizes="(min-width: 1024px) 472px, (min-width: 640px) 50vw, 100vw"
+                                            loading={
+                                                index === 0 ? 'eager' : 'lazy'
+                                            }
+                                            fetchPriority={
+                                                index === 0 ? 'high' : 'auto'
+                                            }
                                             className="mb-4 aspect-[3/2] w-full object-cover"
                                         />
                                     )}

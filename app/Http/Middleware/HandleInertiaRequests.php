@@ -47,12 +47,12 @@ class HandleInertiaRequests extends Middleware
         return [
             ...parent::share($request),
             'name' => config('app.name'),
-            'auth' => [
+            'auth' => fn () => [
                 'user' => $user === null ? null : UserResource::make($user)->resolve($request),
             ],
-            'site' => [
+            'site' => fn () => [
                 'logo' => config('site-settings.logo'),
-                'mainNavigation' => $this->getMenu->handle(
+                'mainNavigation' => $request->routeIs('admin.*') ? [] : $this->getMenu->handle(
                     'main',
                     MenuLocation::Header
                 ),

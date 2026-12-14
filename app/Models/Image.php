@@ -20,6 +20,8 @@ class Image extends Model implements HasMedia
     use InteractsWithMedia;
     use SoftDeletes;
 
+    public const array CONVERSIONS = ['thumbnail' => 300, 'small' => 640, 'medium' => 1280, 'large' => 1920];
+
     protected $fillable = [
         'filename',
         'title',
@@ -85,20 +87,51 @@ class Image extends Model implements HasMedia
 
     public function registerMediaConversions(?Media $media = null): void
     {
-        $this->addMediaConversion('thumbnail')
-            ->format('webp')
-            ->fit(Fit::Crop, 300, 300);
+        foreach (self::CONVERSIONS as $name => $width) {
+            $conversion = $this->addMediaConversion($name)->format('webp');
+            if ($name === 'thumbnail') {
+                $conversion->fit(Fit::Crop, $width, $width);
+            } else {
+                $conversion->width($width);
+            }
+        }
+    }
 
-        $this->addMediaConversion('large')
-            ->format('webp')
-            ->width(1920);
+    public function thumbnailUrl(): ?string
+    {
+        $media = $this->getFirstMedia('images');
+        if (! $media) {
+            return null;
+        }
 
-        $this->addMediaConversion('medium')
-            ->format('webp')
-            ->width(1280);
+        foreach (array_keys(self::CONVERSIONS) as $name) {
+            if ($media->hasGeneratedConversion($name)) {
+                return $media->getFullUrl($name);
+            }
+        }
 
-        $this->addMediaConversion('small')
-            ->format('webp')
-            ->width(640);
+        return null;
+    }
+
+    public function previewUrl(): ?string
+    {
+        return $this->getFirstMedia('images')?->getAvailableFullUrl(['medium', 'large', 'small']);
+    }
+
+    public function sourceSet(): ?string
+    {
+        $media = $this->getFirstMedia('images');
+        if (! $media) {
+            return null;
+        }
+
+        $sources = [];
+        foreach (self::CONVERSIONS as $name => $width) {
+            if ($name !== 'thumbnail' && $media->hasGeneratedConversion($name)) {
+                $sources[] = $media->getFullUrl($name).' '.$width.'w';
+            }
+        }
+
+        return $sources ? implode(', ', $sources) : null;
     }
 }

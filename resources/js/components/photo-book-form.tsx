@@ -1,19 +1,16 @@
-import { Head, useForm } from '@inertiajs/react';
+import { Head, router, useForm } from '@inertiajs/react';
 import { ImageIcon } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
+import ImagePagination from '@/components/image-pagination';
+import type { ImagePage, ImageOption } from '@/components/image-pagination';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
-export type PhotoBookImage = {
-    slug: string;
-    title: string;
-    thumbnail: string | null;
-    url: string | null;
-};
+export type SlugPreview = { title: string; slug: string };
 
 export type PhotoBookFormData = {
     title: string;
@@ -23,25 +20,11 @@ export type PhotoBookFormData = {
     cover_image_slug: string | null;
 };
 
-const imagesPerPage = 6;
-
-function previewSlug(title: string) {
-    return title
-        .normalize('NFKD')
-        .replace(/\p{Mark}/gu, '')
-        .toLowerCase()
-        .replace(/@/g, '-at-')
-        .replace(/&/g, '-and-')
-        .replace(/_/g, '-')
-        .replace(/[^a-z0-9\s-]/g, '')
-        .replace(/[\s-]+/g, '-')
-        .replace(/^-|-$/g, '')
-        .slice(0, 255)
-        .replace(/-$/, '');
-}
-
 export default function PhotoBookForm({
     heading,
+    search,
+    initialCover = null,
+    previewSlug,
     images,
     initialData,
     initialSlug,
@@ -49,29 +32,60 @@ export default function PhotoBookForm({
     saveMethod = 'post',
 }: {
     heading: string;
-    images: PhotoBookImage[];
+    images: ImagePage;
+    search: string;
+    initialCover?: ImageOption | null;
+    previewSlug?: SlugPreview;
     initialData: PhotoBookFormData;
     initialSlug?: string;
     saveUrl: string;
     saveMethod?: 'post' | 'put';
 }) {
-    const [page, setPage] = useState(1);
-    const totalPages = Math.max(1, Math.ceil(images.length / imagesPerPage));
-    const currentPage = Math.min(page, totalPages);
-    const firstImageIndex = (currentPage - 1) * imagesPerPage;
-    const visibleImages = images.slice(
-        firstImageIndex,
-        firstImageIndex + imagesPerPage,
-    );
+    const visibleImages = images.data;
+    const [searchTerm, setSearchTerm] = useState(search);
+    const [coverImage, setCoverImage] = useState(initialCover);
+
+    function loadPage(page: number, term = search) {
+        router.get(
+            window.location.pathname,
+            { page, search: term },
+            {
+                only: ['images', 'search'],
+                preserveState: true,
+                preserveScroll: true,
+                replace: true,
+            },
+        );
+    }
 
     const { data, setData, post, put, processing, errors } =
         useForm(initialData);
+
+    useEffect(() => {
+        if (initialSlug !== undefined || !data.title) {
+            return;
+        }
+
+        let cancel: (() => void) | undefined;
+        const timer = window.setTimeout(() => {
+            router.reload({
+                only: ['previewSlug'],
+                data: { title: data.title },
+                preserveUrl: true,
+                onCancelToken: (token) => {
+                    cancel = () => token.cancel();
+                },
+            });
+        }, 300);
+
+        return () => {
+            window.clearTimeout(timer);
+            cancel?.();
+        };
+    }, [initialSlug, data.title]);
     const slug =
-        data.title === initialData.title &&
-        initialSlug !== undefined &&
-        !data.title.includes('&')
-            ? initialSlug
-            : previewSlug(data.title);
+        initialSlug ??
+        (data.title.trim() === previewSlug?.title ? previewSlug.slug : '');
     const initialImageSlugs = new Set(initialData.image_slugs);
     const hasChanges =
         data.title !== initialData.title ||
@@ -81,9 +95,7 @@ export default function PhotoBookForm({
         data.image_slugs.length !== initialImageSlugs.size ||
         data.image_slugs.some((slug) => !initialImageSlugs.has(slug));
     const canSave = !processing && (saveMethod === 'post' || hasChanges);
-    const coverImage = images.find(
-        (image) => image.slug === data.cover_image_slug,
-    );
+
     const coverPreview = coverImage?.url ?? coverImage?.thumbnail;
     const titleError =
         errors.title ??
@@ -103,6 +115,10 @@ export default function PhotoBookForm({
     }
 
     function toggleImage(imageSlug: string, included: boolean) {
+        if (!included && imageSlug === data.cover_image_slug) {
+            setCoverImage(null);
+        }
+
         setData((current) => ({
             ...current,
             image_slugs: included
@@ -145,7 +161,9 @@ export default function PhotoBookForm({
                                 id="title-url"
                                 className="text-xs wrap-break-word text-muted-foreground"
                             >
-                                <span className="sr-only">URL preview </span>
+                                {initialSlug === undefined
+                                    ? 'Provisional URL '
+                                    : 'URL '}
                                 /photo-book/{slug || '{slug}'}
                             </p>
                             <InputError id="title-error" message={titleError} />
@@ -231,7 +249,31 @@ export default function PhotoBookForm({
                     {imageErrors.map(([field, message]) => (
                         <InputError key={field} message={message} />
                     ))}
-                    {images.length > 0 ? (
+                    <div className="flex gap-2">
+                        <Input
+                            type="search"
+                            aria-label="Search images"
+                            placeholder="Search by title"
+                            value={searchTerm}
+                            onChange={(event) =>
+                                setSearchTerm(event.target.value)
+                            }
+                            onKeyDown={(event) => {
+                                if (event.key === 'Enter') {
+                                    event.preventDefault();
+                                    loadPage(1, searchTerm);
+                                }
+                            }}
+                        />
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => loadPage(1, searchTerm)}
+                        >
+                            Search
+                        </Button>
+                    </div>
+                    {visibleImages.length > 0 ? (
                         <>
                             <p className="text-sm text-muted-foreground">
                                 Include any number of images, then choose one
@@ -331,12 +373,15 @@ export default function PhotoBookForm({
                                                                 data.cover_image_slug ===
                                                                 image.slug
                                                             }
-                                                            onChange={() =>
+                                                            onChange={() => {
+                                                                setCoverImage(
+                                                                    image,
+                                                                );
                                                                 setData(
                                                                     'cover_image_slug',
                                                                     image.slug,
-                                                                )
-                                                            }
+                                                                );
+                                                            }}
                                                         />
                                                     </td>
                                                 </tr>
@@ -345,35 +390,11 @@ export default function PhotoBookForm({
                                     </tbody>
                                 </table>
                             </div>
-                            {totalPages > 1 && (
-                                <nav
-                                    aria-label="Image pagination"
-                                    className="flex flex-wrap items-center justify-end gap-3"
-                                >
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        disabled={currentPage === 1}
-                                        onClick={() => setPage(currentPage - 1)}
-                                    >
-                                        Previous
-                                    </Button>
-                                    <span
-                                        aria-live="polite"
-                                        className="text-sm"
-                                    >
-                                        Page {currentPage} of {totalPages}
-                                    </span>
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        disabled={currentPage === totalPages}
-                                        onClick={() => setPage(currentPage + 1)}
-                                    >
-                                        Next
-                                    </Button>
-                                </nav>
-                            )}
+                            <ImagePagination
+                                meta={images.meta}
+                                setPage={loadPage}
+                                label="Image pagination"
+                            />
                         </>
                     ) : (
                         <p className="text-sm text-muted-foreground">
