@@ -4,6 +4,7 @@ import { useState } from 'react';
 import type { FormEvent } from 'react';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
@@ -17,6 +18,7 @@ export type PhotoBookImage = {
 export type PhotoBookFormData = {
     title: string;
     description: string;
+    published: boolean;
     image_slugs: string[];
     cover_image_slug: string | null;
 };
@@ -74,6 +76,7 @@ export default function PhotoBookForm({
     const hasChanges =
         data.title !== initialData.title ||
         data.description !== initialData.description ||
+        data.published !== initialData.published ||
         data.cover_image_slug !== initialData.cover_image_slug ||
         data.image_slugs.length !== initialImageSlugs.size ||
         data.image_slugs.some((slug) => !initialImageSlugs.has(slug));
@@ -170,6 +173,22 @@ export default function PhotoBookForm({
                                 id="description-error"
                                 message={errors.description}
                             />
+                        </div>
+                        <div className="space-y-2">
+                            <div className="flex items-center gap-2">
+                                <Checkbox
+                                    id="published"
+                                    name="published"
+                                    checked={data.published}
+                                    onCheckedChange={(checked) =>
+                                        setData('published', checked === true)
+                                    }
+                                />
+                                <Label htmlFor="published">
+                                    Publish photo book
+                                </Label>
+                            </div>
+                            <InputError message={errors.published} />
                         </div>
                     </div>
 

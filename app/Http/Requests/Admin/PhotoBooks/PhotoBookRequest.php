@@ -9,7 +9,7 @@ use Illuminate\Validation\Validator;
 
 abstract class PhotoBookRequest extends FormRequest
 {
-    /** @return array{title: string, description: string, image_slugs: list<string>, cover_image_slug: string|null} */
+    /** @return array{title: string, description: string, image_slugs: list<string>, cover_image_slug: string|null, published?: bool} */
     public function photoBookData(): array
     {
         $input = $this->safe();
@@ -17,6 +17,7 @@ abstract class PhotoBookRequest extends FormRequest
         return [
             'title' => $input->string('title')->toString(),
             'description' => $input->string('description')->toString(),
+            ...($input->has('published') ? ['published' => $input->boolean('published')] : []),
             'image_slugs' => array_values(array_filter($input->array('image_slugs'), is_string(...))),
             'cover_image_slug' => $input->filled('cover_image_slug') ? $input->string('cover_image_slug')->toString() : null,
         ];
@@ -28,6 +29,7 @@ abstract class PhotoBookRequest extends FormRequest
         return [
             'title' => ['required', 'string', 'max:255'],
             'description' => ['required', 'string'],
+            'published' => ['sometimes', 'required', 'boolean'],
             'image_slugs' => ['present', 'array', 'list'],
             'image_slugs.*' => [
                 'bail',

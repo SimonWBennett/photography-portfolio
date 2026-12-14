@@ -2,6 +2,7 @@
 
 use App\Models\Image;
 use App\Models\PhotoBook;
+use App\Models\User;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
@@ -33,10 +34,22 @@ it('shows the selected cover and the remaining attached photographs to guests', 
         'title' => 'Coast and Country',
         'slug' => 'coast-and-country',
         'description' => 'Photographs from the coast and beyond.',
+        'published' => true,
         'cover_image_id' => $cover->id,
     ]);
     $photoBook->images()->attach([$last->id, $cover->id, $first->id, $deleted->id]);
     $deleted->delete();
+
+    $this->get('/photo-books')->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('photobooks/index')
+            ->has('photoBooks', 1)
+            ->where('photoBooks.0.slug', $photoBook->slug)
+            ->where('photoBooks.0.title', $photoBook->title)
+            ->where('photoBooks.0.description', $photoBook->description)
+            ->where('photoBooks.0.cover_url', $cover->getFirstMedia('images')->getFullUrl())
+            ->where('photoBooks.0.cover_alt', $cover->alt_text)
+            ->missing('photoBooks.0.id'));
 
     $this->get('/photo-book/coast-and-country')->assertOk()
         ->assertInertia(fn (Assert $page) => $page
@@ -69,9 +82,36 @@ it('returns not found for missing and deleted photobook slugs', function () {
         'title' => 'Removed',
         'slug' => 'removed',
         'description' => 'Removed photobook.',
+        'published' => true,
     ]);
     $photoBook->delete();
 
     $this->get('/photo-book/removed')->assertNotFound();
     $this->get('/photo-book/unknown')->assertNotFound();
+    $this->get('/photo-books')->assertInertia(fn (Assert $page) => $page->has('photoBooks', 0));
+});
+
+it('lets an admin publish and unpublish a photobook', function () {
+    $admin = User::factory()->create();
+    $data = ['title' => 'New Book', 'description' => 'A new collection.', 'image_slugs' => []];
+
+    $this->actingAs($admin)->post(route('admin.photo-books.store'), $data)
+        ->assertRedirectToRoute('admin.photo-books.index');
+
+    $book = PhotoBook::query()->sole();
+    $showUrl = route('photo-books.show', $book->slug);
+    $updateUrl = route('admin.photo-books.update', $book->slug);
+    expect($book->published)->toBeFalse();
+    $this->get($showUrl)->assertNotFound();
+    $this->get('/photo-books')->assertInertia(fn (Assert $page) => $page->has('photoBooks', 0));
+
+    $this->put($updateUrl, $data + ['published' => true])
+        ->assertRedirectToRoute('admin.photo-books.index');
+    $this->get($showUrl)->assertOk();
+    $this->get('/photo-books')->assertInertia(fn (Assert $page) => $page->has('photoBooks', 1));
+
+    $this->put($updateUrl, $data + ['published' => false])
+        ->assertRedirectToRoute('admin.photo-books.index');
+    $this->get($showUrl)->assertNotFound();
+    $this->get('/photo-books')->assertInertia(fn (Assert $page) => $page->has('photoBooks', 0));
 });

@@ -8,7 +8,7 @@ use Illuminate\Validation\Rule;
 
 class CreatePhotoBookRequest extends PhotoBookRequest
 {
-    /** @return array{title: string, description: string, image_slugs: list<string>, cover_image_slug: string|null, slug: string} */
+    /** @return array{title: string, description: string, image_slugs: list<string>, cover_image_slug: string|null, slug: string, published?: bool} */
     public function photoBookData(): array
     {
         return [

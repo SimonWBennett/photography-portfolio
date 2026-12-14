@@ -10,7 +10,7 @@ class UpdatePhotoBookAction
     public function __construct(private ValidatePhotoBookImagesAction $validateImages) {}
 
     /**
-     * @param  array{title: string, description: string, image_slugs: list<string>, cover_image_slug?: string|null}  $data
+     * @param  array{title: string, description: string, image_slugs: list<string>, cover_image_slug?: string|null, published?: bool}  $data
      */
     public function handle(string $slug, array $data): void
     {
@@ -22,6 +22,7 @@ class UpdatePhotoBookAction
             $photoBook->update([
                 'title' => $data['title'],
                 'description' => $data['description'],
+                'published' => $data['published'] ?? $photoBook->published,
                 'cover_image_id' => $selection->coverImageId,
             ]);
 
