@@ -7,6 +7,7 @@ Before planning or editing, check every row for a glob matching the file's path 
 | app/Actions/Settings/** | .ai/rules/actions-settings.md |
 | app/Actions/** | .ai/rules/actions.md |
 | app/Http/Controllers/Admin/** | .ai/rules/admin.md |
+| app/Models/** | .ai/rules/app-models.md |
 | app/Concerns/** | .ai/rules/concerns.md |
 | app/Http/Controllers/PhotoBookController.php | .ai/rules/controllers-photobookcontroller-php.md |
 | app/Http/Controllers/** | .ai/rules/controllers.md |

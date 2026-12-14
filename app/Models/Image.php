@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\ImageStatus;
 use App\Support\TitleSlug;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -15,24 +16,23 @@ use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
+#[Fillable([
+    'filename',
+    'title',
+    'alt_text',
+    'caption',
+    'exif_data',
+    'status',
+    'published',
+    'featured',
+    'sort_order',
+])]
 class Image extends Model implements HasMedia
 {
     use InteractsWithMedia;
     use SoftDeletes;
 
     public const array CONVERSIONS = ['thumbnail' => 300, 'small' => 640, 'medium' => 1280, 'large' => 1920];
-
-    protected $fillable = [
-        'filename',
-        'title',
-        'alt_text',
-        'caption',
-        'exif_data',
-        'status',
-        'published',
-        'featured',
-        'sort_order',
-    ];
 
     /** @return Attribute<string, string> */
     protected function title(): Attribute
