@@ -1,0 +1,23 @@
+{
+    "agents": [
+        "codex"
+    ],
+    "cloud": false,
+    "guidelines": true,
+    "packages": [
+        "spatie/laravel-medialibrary"
+    ],
+    "skills": [
+        "infer-conventions",
+        "fortify-development",
+        "laravel-best-practices",
+        "testing-best-practices",
+        "wayfinder-development",
+        "telescope-debugging",
+        "inertia-react-development",
+        "echo-react-development",
+        "tailwindcss-development",
+        "echo-development",
+        "medialibrary-development"
+    ]
+}
