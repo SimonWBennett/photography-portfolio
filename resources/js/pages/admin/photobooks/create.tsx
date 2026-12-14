@@ -10,8 +10,9 @@ export default function Create({ images }: { images: PhotoBookImage[] }) {
             initialData={{
                 title: '',
                 description: '',
-                image_ids: [],
-                cover_image_id: null,
+                published: false,
+                image_slugs: [],
+                cover_image_slug: null,
             }}
             saveUrl={store.url()}
         />

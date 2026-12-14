@@ -38,16 +38,13 @@ Route::post('photos', [ImageController::class, 'store'])
 Route::delete('photos', [ImageController::class, 'deleteSelected'])
     ->name('photos.deleteSelected');
 
-Route::get('photos/{image}/edit', [ImageController::class, 'edit'])
-    ->whereNumber('image')
+Route::get('photos/{image:slug}/edit', [ImageController::class, 'edit'])
     ->name('photos.edit');
 
-Route::delete('photos/{image}', [ImageController::class, 'delete'])
-    ->whereNumber('image')
+Route::delete('photos/{image:slug}', [ImageController::class, 'delete'])
     ->name('photos.delete');
 
-Route::put('photos/{image}', [ImageController::class, 'update'])
-    ->whereNumber('image')
+Route::put('photos/{image:slug}', [ImageController::class, 'update'])
     ->name('photos.update');
 
 Route::get('photo-books', [PhotoBookController::class, 'index'])

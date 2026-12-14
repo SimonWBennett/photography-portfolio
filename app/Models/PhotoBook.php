@@ -15,6 +15,7 @@ class PhotoBook extends Model
         'title',
         'slug',
         'description',
+        'published',
         'cover_image_id',
     ];
 
@@ -22,6 +23,7 @@ class PhotoBook extends Model
     {
         return [
             'cover_image_id' => 'integer',
+            'published' => 'boolean',
         ];
     }
 

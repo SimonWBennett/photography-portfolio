@@ -13,7 +13,7 @@ import {
 } from '@/routes/admin/photos';
 
 type Image = {
-    id: number;
+    slug: string;
     title: string;
     status: 'staged' | 'processing' | 'complete' | 'failed';
     thumbnail: string | null;
@@ -37,15 +37,19 @@ export default function Index({
     const [page, setPage] = useState(() => (showLastPage ? totalPages : 1));
     const currentPage = Math.min(page, totalPages);
     const visibleImages = images.slice((currentPage - 1) * 6, currentPage * 6);
-    const [previewPhotoId, setPreviewPhotoId] = useState<number | null>(null);
-    const previewPhoto = images.find((image) => image.id === previewPhotoId);
-    const [selectedPhotoIds, setSelectedPhotoIds] = useState<number[]>([]);
+    const [previewPhotoSlug, setPreviewPhotoSlug] = useState<string | null>(
+        null,
+    );
+    const previewPhoto = images.find(
+        (image) => image.slug === previewPhotoSlug,
+    );
+    const [selectedPhotoSlugs, setSelectedPhotoSlugs] = useState<string[]>([]);
     const selectedVisibleCount = visibleImages.filter((image) =>
-        selectedPhotoIds.includes(image.id),
+        selectedPhotoSlugs.includes(image.slug),
     ).length;
     const [isDeletingSelected, setIsDeletingSelected] = useState(false);
     const selectedImages = images.filter((image) =>
-        selectedPhotoIds.includes(image.id),
+        selectedPhotoSlugs.includes(image.slug),
     );
     const hasSelectedPhotos = selectedImages.length > 0;
 
@@ -55,10 +59,10 @@ export default function Index({
         }
 
         router.delete(deleteSelected().url, {
-            data: { ids: selectedImages.map((image) => image.id) },
+            data: { slugs: selectedImages.map((image) => image.slug) },
             preserveScroll: true,
             onStart: () => setIsDeletingSelected(true),
-            onSuccess: () => setSelectedPhotoIds([]),
+            onSuccess: () => setSelectedPhotoSlugs([]),
             onFinish: () => setIsDeletingSelected(false),
         });
     }
@@ -160,23 +164,23 @@ export default function Index({
                                               : false
                                     }
                                     onCheckedChange={(checked) => {
-                                        setSelectedPhotoIds((selected) =>
+                                        setSelectedPhotoSlugs((selected) =>
                                             checked === true
                                                 ? [
                                                       ...new Set([
                                                           ...selected,
                                                           ...visibleImages.map(
                                                               (image) =>
-                                                                  image.id,
+                                                                  image.slug,
                                                           ),
                                                       ]),
                                                   ]
                                                 : selected.filter(
-                                                      (id) =>
+                                                      (slug) =>
                                                           !visibleImages.some(
                                                               (image) =>
-                                                                  image.id ===
-                                                                  id,
+                                                                  image.slug ===
+                                                                  slug,
                                                           ),
                                                   ),
                                         );
@@ -200,21 +204,22 @@ export default function Index({
                     </thead>
                     <tbody>
                         {visibleImages.map((image) => (
-                            <tr key={image.id} className="border-b">
+                            <tr key={image.slug} className="border-b">
                                 <td className="p-3">
                                     <Checkbox
                                         aria-label={`Select photo: ${image.title}`}
                                         disabled={isDeletingSelected}
-                                        checked={selectedPhotoIds.includes(
-                                            image.id,
+                                        checked={selectedPhotoSlugs.includes(
+                                            image.slug,
                                         )}
                                         onCheckedChange={(checked) => {
-                                            setSelectedPhotoIds((selected) =>
+                                            setSelectedPhotoSlugs((selected) =>
                                                 checked === true
-                                                    ? [...selected, image.id]
+                                                    ? [...selected, image.slug]
                                                     : selected.filter(
-                                                          (id) =>
-                                                              id !== image.id,
+                                                          (slug) =>
+                                                              slug !==
+                                                              image.slug,
                                                       ),
                                             );
                                         }}
@@ -228,7 +233,7 @@ export default function Index({
                                             aria-label={`View full photo: ${image.title}`}
                                             disabled={!image.url}
                                             onClick={() =>
-                                                setPreviewPhotoId(image.id)
+                                                setPreviewPhotoSlug(image.slug)
                                             }
                                             className="cursor-pointer rounded transition-opacity hover:opacity-80 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-default"
                                         >
@@ -258,7 +263,7 @@ export default function Index({
                                             size="sm"
                                             className="cursor-pointer transition-[color,box-shadow] hover:shadow-md"
                                         >
-                                            <Link href={edit(image.id)}>
+                                            <Link href={edit(image.slug)}>
                                                 Edit
                                             </Link>
                                         </Button>
@@ -271,7 +276,8 @@ export default function Index({
                                             disabled={isDeletingSelected}
                                             onConfirm={() =>
                                                 router.delete(
-                                                    deleteMethod(image.id).url,
+                                                    deleteMethod(image.slug)
+                                                        .url,
                                                 )
                                             }
                                         />
@@ -335,7 +341,7 @@ export default function Index({
                 open={Boolean(previewPhoto?.url)}
                 onOpenChange={(open) => {
                     if (!open) {
-                        setPreviewPhotoId(null);
+                        setPreviewPhotoSlug(null);
                     }
                 }}
             >

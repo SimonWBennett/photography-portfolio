@@ -20,7 +20,7 @@ class PerformImageConversionsJob extends PerformConversionsJob
         }
 
         $image->update(['status' => ImageStatus::PROCESSING]);
-        ImageStatusUpdated::dispatch($image->id, ImageStatus::PROCESSING);
+        ImageStatusUpdated::dispatch($image->slug, ImageStatus::PROCESSING);
 
         $result = parent::handle($fileManipulator);
 
@@ -35,7 +35,7 @@ class PerformImageConversionsJob extends PerformConversionsJob
         }
 
         $image->update(['status' => ImageStatus::COMPLETE]);
-        ImageStatusUpdated::dispatch($image->id, ImageStatus::COMPLETE);
+        ImageStatusUpdated::dispatch($image->slug, ImageStatus::COMPLETE);
 
         return $result;
     }
@@ -46,7 +46,7 @@ class PerformImageConversionsJob extends PerformConversionsJob
 
         if ($image instanceof Image) {
             $image->update(['status' => ImageStatus::FAILED]);
-            ImageStatusUpdated::dispatch($image->id, ImageStatus::FAILED);
+            ImageStatusUpdated::dispatch($image->slug, ImageStatus::FAILED);
         }
     }
 }

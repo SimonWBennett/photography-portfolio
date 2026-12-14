@@ -21,7 +21,7 @@ import { Label } from '@/components/ui/label';
 import { deleteMethod, index, update } from '@/routes/admin/photos';
 
 type ExistingImage = {
-    id: number;
+    slug: string;
     title: string;
     alt_text: string | null;
     caption: string | null;
@@ -40,7 +40,7 @@ type BrowserNavigation = EventTarget & {
 };
 
 export default function Edit({ image }: { image: ExistingImage }) {
-    return <EditForm key={image.id} image={image} />;
+    return <EditForm key={image.slug} image={image} />;
 }
 
 function EditForm({ image }: { image: ExistingImage }) {
@@ -67,10 +67,10 @@ function EditForm({ image }: { image: ExistingImage }) {
         const removeBeforeListener = router.on('before', (event) => {
             const { method, url } = event.detail.visit;
             const isSave =
-                method === 'put' && url.pathname === update(image.id).url;
+                method === 'put' && url.pathname === update(image.slug).url;
             const isConfirmedDelete =
                 method === 'delete' &&
-                url.pathname === deleteMethod(image.id).url;
+                url.pathname === deleteMethod(image.slug).url;
 
             if (!isSave && !isConfirmedDelete && !allowNavigation.current) {
                 event.preventDefault();
@@ -154,7 +154,7 @@ function EditForm({ image }: { image: ExistingImage }) {
                 warnBeforeHistoryNavigation,
             );
         };
-    }, [image.id, isDirty]);
+    }, [image.slug, isDirty]);
 
     function submit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
@@ -163,7 +163,7 @@ function EditForm({ image }: { image: ExistingImage }) {
             return;
         }
 
-        put(update(image.id).url, {
+        put(update(image.slug).url, {
             onSuccess: () => setDefaults(data),
         });
     }
@@ -208,7 +208,14 @@ function EditForm({ image }: { image: ExistingImage }) {
                                 required
                                 maxLength={255}
                             />
-                            <InputError message={errors.title} />
+                            <InputError
+                                message={
+                                    errors.title ??
+                                    Object.entries(errors).find(
+                                        ([field]) => field === 'slug',
+                                    )?.[1]
+                                }
+                            />
                         </div>
 
                         <div className="grid gap-2">
@@ -260,7 +267,7 @@ function EditForm({ image }: { image: ExistingImage }) {
                                 description={`You are about to delete ?${image.title}?.`}
                                 disabled={processing || deleting}
                                 onConfirm={() =>
-                                    deletePhoto(deleteMethod(image.id).url)
+                                    deletePhoto(deleteMethod(image.slug).url)
                                 }
                             />
                         </div>

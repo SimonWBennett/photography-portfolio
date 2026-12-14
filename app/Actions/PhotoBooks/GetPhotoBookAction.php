@@ -7,11 +7,11 @@ use App\Models\PhotoBook;
 
 class GetPhotoBookAction
 {
-    /** @return array{title: string, description: string, image_ids: list<int>, cover_image_id: int|null} */
+    /** @return array{title: string, description: string, image_slugs: list<string>, cover_image_slug: string|null, published: bool} */
     public function handle(string $slug): array
     {
         $photoBook = PhotoBook::query()
-            ->with('images:id')
+            ->with('images:id,slug')
             ->where('slug', $slug)
             ->firstOrFail();
 

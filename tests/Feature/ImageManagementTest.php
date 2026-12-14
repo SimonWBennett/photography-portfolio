@@ -4,6 +4,7 @@ use App\Enums\ImageStatus;
 use App\Models\Image;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -55,7 +56,8 @@ it('loads the edit screen with existing image data', function () {
         ->get(route('admin.photos.edit', $this->image))
         ->assertInertia(fn (Assert $page) => $page
             ->component('admin/photos/edit')
-            ->where('image.id', $this->image->id)
+            ->where('image.slug', $this->image->slug)
+            ->missing('image.id')
             ->where('image.title', 'Sunset')
             ->where('image.alt_text', 'Sunset over the sea')
             ->where('image.caption', 'An evening by the coast')
@@ -77,11 +79,35 @@ it('soft deletes an image and excludes it from the index', function () {
     $this->delete(route('admin.photos.delete', $this->image))->assertNotFound();
 });
 
-it('returns not found for missing image IDs', function () {
+it('returns not found for unknown slugs and legacy numeric IDs', function () {
     $this->actingAs(User::factory()->create());
 
-    $this->get(route('admin.photos.edit', 99999))->assertNotFound();
-    $this->delete(route('admin.photos.delete', 99999))->assertNotFound();
+    $this->get(route('admin.photos.edit', 'unknown-photo'))->assertNotFound();
+    $this->get(route('admin.photos.edit', $this->image->id))->assertNotFound();
+    $this->put(route('admin.photos.update', $this->image->id), ['title' => 'Changed'])->assertNotFound();
+    $this->delete(route('admin.photos.delete', $this->image->id))->assertNotFound();
+});
+
+it('gives existing images unique slugs, including soft-deleted images', function () {
+    $migration = require database_path('migrations/2026_12_14_000000_add_slug_to_images_table.php');
+    $migration->down();
+
+    $duplicateId = DB::table('images')->insertGetId([
+        'filename' => 'duplicate.jpg',
+        'title' => $this->image->title,
+        'deleted_at' => now(),
+    ]);
+    $fallbackId = DB::table('images')->insertGetId(['filename' => 'untitled.jpg', 'title' => '!!!']);
+
+    $migration->up();
+
+    $original = $this->image->fresh();
+    $duplicate = Image::withTrashed()->findOrFail($duplicateId);
+    $fallback = Image::findOrFail($fallbackId);
+    expect($original->slug)->toBe('sunset')
+        ->and($duplicate->slug)->toBe('sunset-2')
+        ->and($duplicate->trashed())->toBeTrue()
+        ->and($fallback->slug)->toBe('photo');
 });
 
 it('requires authentication to edit or delete images', function () {
@@ -98,6 +124,7 @@ it('saves metadata without requiring or replacing the photo', function () {
         ->toMediaCollection('images', 'public');
     $this->image->update(['status' => ImageStatus::COMPLETE]);
 
+    $oldEditUrl = route('admin.photos.edit', $this->image);
     $this->actingAs(User::factory()->create())
         ->put(route('admin.photos.update', $this->image), [
             'title' => 'Updated sunset',
@@ -109,11 +136,15 @@ it('saves metadata without requiring or replacing the photo', function () {
     expect($image->title)->toBe('Updated sunset')
         ->and($image->alt_text)->toBeNull()
         ->and($image->caption)->toBe('Updated caption')
+        ->and($image->slug)->toBe('updated-sunset')
         ->and($image->filename)->toBe('photo.jpg')
         ->and($image->status)->toBe(ImageStatus::COMPLETE)
         ->and($image->getFirstMedia('images')->id)->toBe($media->id);
     Storage::disk('public')->assertExists($media->getPathRelativeToRoot());
     expect(Image::count())->toBe(1);
+
+    $this->get($oldEditUrl)->assertNotFound();
+    $this->get(route('admin.photos.edit', $image))->assertOk();
 });
 
 it('replaces the photo on the existing record using a spoofed put request', function () {
@@ -139,6 +170,7 @@ it('replaces the photo on the existing record using a spoofed put request', func
         ->and($image->title)->toBe('New photo')
         ->and($image->alt_text)->toBe('New alternative text')
         ->and($image->caption)->toBe('New caption')
+        ->and($image->slug)->toBe('new-photo')
         ->and($image->filename)->toEndWith('.jpg')
         ->and($image->status)->toBe(ImageStatus::STAGED)
         ->and($image->media)->toHaveCount(1)
@@ -160,6 +192,42 @@ it('rejects invalid edits without changing the image', function (array $values, 
     'PNG photo' => [['title' => 'Updated', 'image' => UploadedFile::fake()->image('photo.png')], 'image'],
     'oversized photo' => [['title' => 'Updated', 'image' => UploadedFile::fake()->image('large.jpg')->size(25601)], 'image'],
 ]);
+
+it('uses the photobook slug rules on uploads and edits', function () {
+    Storage::fake('local');
+    Storage::fake('public');
+    Queue::fake();
+
+    $this->actingAs(User::factory()->create())
+        ->post(route('admin.photos.store'), [
+            'title' => 'Coast & Hills @ Dawn',
+            'slug' => 'client-supplied',
+            'image' => UploadedFile::fake()->image('coast.jpg'),
+        ])->assertSessionHasNoErrors()->assertRedirect();
+
+    $coast = Image::where('slug', 'coast-and-hills-at-dawn')->sole();
+
+    $this->put(route('admin.photos.update', $coast), [
+        'title' => 'Coast and Hills at Dawn',
+    ])->assertSessionHasNoErrors()->assertRedirect();
+
+    $this->put(route('admin.photos.update', $this->image), [
+        'title' => 'Coast & Hills @ Dawn',
+    ])->assertSessionHasErrors('slug');
+
+    $coast->delete();
+    $this->post(route('admin.photos.store'), [
+        'title' => 'Coast and Hills at Dawn',
+        'image' => UploadedFile::fake()->image('duplicate.jpg'),
+    ])->assertSessionHasErrors('slug');
+
+    $this->put(route('admin.photos.update', $this->image), [
+        'title' => '!!!',
+    ])->assertSessionHasErrors('slug');
+
+    expect($this->image->fresh()->title)->toBe('Sunset')
+        ->and($this->image->fresh()->slug)->toBe('sunset');
+});
 
 it('requires authentication and an existing active image to save edits', function () {
     $this->put(route('admin.photos.update', $this->image), ['title' => 'Changed'])
@@ -185,7 +253,7 @@ it('soft deletes only the selected images and keeps their media', function () {
 
     $this->actingAs(User::factory()->create())
         ->delete(route('admin.photos.deleteSelected'), [
-            'ids' => [$this->image->id, $selected->id],
+            'slugs' => [$this->image->slug, $selected->slug],
         ])->assertRedirect(route('admin.photos.index'));
 
     $this->assertSoftDeleted('images', ['id' => $this->image->id]);
@@ -198,24 +266,25 @@ it('soft deletes only the selected images and keeps their media', function () {
         ->assertInertia(fn (Assert $page) => $page
             ->component('admin/photos/index')
             ->has('images', 1)
-            ->where('images.0.id', $unselected->id));
+            ->where('images.0.slug', $unselected->slug)
+            ->missing('images.0.id'));
 });
 
-it('rejects invalid bulk deletion before deleting any images', function (array $ids) {
+it('rejects invalid bulk deletion before deleting any images', function (array $slugs) {
     $this->actingAs(User::factory()->create())
         ->delete(route('admin.photos.deleteSelected'), [
-            'ids' => [...$ids, ...($ids === [] ? [] : [$this->image->id])],
+            'slugs' => [...$slugs, ...($slugs === [] ? [] : [$this->image->slug])],
         ])->assertSessionHasErrors();
 
     $this->assertNotSoftDeleted('images', ['id' => $this->image->id]);
 })->with([
     'empty selection' => [[]],
-    'missing image' => [[99999]],
-    'invalid ID' => [['invalid']],
+    'missing image' => [['unknown-photo']],
+    'invalid slug' => [[99999]],
 ]);
 
 it('requires authentication to delete selected images', function () {
-    $this->delete(route('admin.photos.deleteSelected'), ['ids' => [$this->image->id]])
+    $this->delete(route('admin.photos.deleteSelected'), ['slugs' => [$this->image->slug]])
         ->assertRedirect(route('login'));
 
     $this->assertNotSoftDeleted('images', ['id' => $this->image->id]);
@@ -233,7 +302,8 @@ it('accepts JPEG uploads', function (string $filename) {
         ])->assertSessionHasNoErrors()->assertRedirect(route('admin.photos.index', ['page' => 'last']));
 
     $image = Image::where('title', 'JPEG upload')->sole();
-    expect($image->getFirstMedia('images')->mime_type)->toBe('image/jpeg');
+    expect($image->slug)->toBe('jpeg-upload')
+        ->and($image->getFirstMedia('images')->mime_type)->toBe('image/jpeg');
 
     $this->get(route('admin.photos.index', ['page' => 'last']))
         ->assertInertia(fn (Assert $page) => $page

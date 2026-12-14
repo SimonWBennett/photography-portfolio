@@ -4,10 +4,12 @@ namespace App\Actions\Images;
 
 use App\Enums\ImageStatus;
 use App\Models\Image;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use RuntimeException;
 
 final class ImageUploadAction
@@ -34,6 +36,9 @@ final class ImageUploadAction
             throw new RuntimeException('Invalid image file');
         }
 
+        $image ??= new Image;
+        $image->title = $title;
+
         $imagePath = $uploadedFile->store('staging/images', ['disk' => 'local']);
 
         if ($imagePath === false) {
@@ -51,16 +56,23 @@ final class ImageUploadAction
 
         $attributes = [
             'filename' => sprintf('%s.%s', Str::ulid(), $extension),
-            'title' => $title,
             'alt_text' => $altText,
             'caption' => $caption,
             'exif_data' => $exifData,
         ];
 
-        if ($image) {
-            $image->update($attributes + ['status' => ImageStatus::STAGED]);
-        } else {
-            $image = Image::create($attributes);
+        if ($image->exists) {
+            $attributes['status'] = ImageStatus::STAGED;
+        }
+
+        try {
+            $image->fill($attributes)->save();
+        } catch (UniqueConstraintViolationException) {
+            Storage::disk('local')->delete($imagePath);
+
+            throw ValidationException::withMessages([
+                'slug' => 'An image already uses the slug generated from this title.',
+            ]);
         }
 
         $image->addMedia($absolutePath)
