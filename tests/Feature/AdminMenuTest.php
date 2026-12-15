@@ -27,6 +27,16 @@ it('shares the array menu produced by the admin menu command', function () {
         ->assertInertia(fn (Assert $page) => $page->where('adminMenu', $menu));
 });
 
+it('links to Blog Posts between Photo Books and Navigation', function () {
+    $this->artisan('app:build-admin-menu')->assertSuccessful();
+    $menu = Cache::get(config('site-settings.adminMenuCacheKey'));
+    $position = array_search('blog-posts', array_column($menu, 'key'), true);
+
+    expect(array_column(array_slice($menu, $position - 1, 3), 'text'))
+        ->toBe(['Photo Books', 'Blog Posts', 'Navigation'])
+        ->and($menu[$position]['href'])->toBe(route('admin.blog-posts.index', absolute: false));
+});
+
 it('shares legacy cached collections as ordered lists with empty children for leaves', function () {
     $photos = ['key' => 'photos', 'text' => 'Photos', 'parent' => 'top-level', 'order' => 20, 'href' => '/admin/photos'];
     $upload = ['key' => 'photos.upload', 'text' => 'Upload', 'parent' => 'photos', 'order' => 10, 'href' => '/admin/photos/upload'];

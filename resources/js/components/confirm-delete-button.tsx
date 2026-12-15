@@ -16,10 +16,11 @@ type ConfirmDeleteButtonProps = {
     label: string;
     title: string;
     description: string;
+    softDelete?: boolean;
     onConfirm: () => void;
     disabled?: boolean;
     size?: 'default' | 'sm';
-    variant?: 'destructive' | 'outline';
+    variant?: 'destructive' | 'outline' | 'link';
     className?: string;
 };
 
@@ -27,6 +28,7 @@ export default function ConfirmDeleteButton({
     label,
     title,
     description,
+    softDelete = false,
     onConfirm,
     disabled = false,
     size = 'default',
@@ -48,6 +50,8 @@ export default function ConfirmDeleteButton({
                         'cursor-pointer transition-[color,box-shadow] hover:shadow-md disabled:bg-zinc-200 disabled:text-zinc-600 disabled:opacity-100 disabled:shadow-none',
                         variant === 'outline' &&
                             'border-red-600 bg-background text-red-600 hover:bg-background hover:text-red-700 disabled:border-zinc-200',
+                        variant === 'link' &&
+                            'px-0 text-red-700 underline hover:text-red-800 hover:shadow-none disabled:bg-transparent',
                         className,
                     )}
                 >
@@ -63,7 +67,8 @@ export default function ConfirmDeleteButton({
                 <DialogHeader>
                     <DialogTitle>{title}</DialogTitle>
                     <DialogDescription>
-                        {description} This action cannot be undone.
+                        {description}
+                        {!softDelete && ' This action cannot be undone.'}
                     </DialogDescription>
                 </DialogHeader>
                 <DialogFooter>

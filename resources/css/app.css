@@ -99,3 +99,53 @@
         @apply bg-background text-foreground;
     }
 }
+
+@layer components {
+    .blog-body {
+        @apply space-y-6 text-lg leading-8;
+
+        > p:has(> img:only-child) {
+            @apply my-10;
+        }
+
+        img {
+            @apply mx-auto block h-auto w-full max-w-[640px];
+        }
+
+        :is(h1, h2, h3, h4, h5, h6) {
+            @apply mt-10 text-xl font-semibold tracking-tight;
+        }
+
+        :is(h1, h2) {
+            @apply text-3xl;
+        }
+
+        a {
+            @apply text-dark-plum underline underline-offset-4;
+        }
+
+        ul {
+            @apply list-disc pl-6;
+        }
+
+        ol {
+            @apply list-decimal pl-6;
+        }
+
+        blockquote {
+            @apply border-l-2 border-forest-green pl-5 text-forest-green italic;
+        }
+
+        pre {
+            @apply overflow-x-auto rounded-md bg-charcoal p-4 text-sm text-white-smoke;
+        }
+
+        table {
+            @apply block overflow-x-auto text-left;
+        }
+
+        :is(th, td) {
+            @apply border-b px-3 py-2;
+        }
+    }
+}

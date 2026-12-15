@@ -1,9 +1,16 @@
 <?php
 
+use App\Http\Controllers\BlogPostController;
 use App\Http\Controllers\PhotoBookController;
 use Illuminate\Support\Facades\Route;
 
 Route::inertia('/', 'home')->name('home');
+
+Route::get('/blog', [BlogPostController::class, 'index'])
+    ->name('blog.index');
+
+Route::get('/blog/{blogPost:slug}', [BlogPostController::class, 'show'])
+    ->name('blog.show');
 
 Route::get('/photo-books', [PhotoBookController::class, 'index'])
     ->name('photo-books.index');
