@@ -1,0 +1,319 @@
+# Photography Portfolio
+
+[![CI](https://github.com/SimonWBennett/photography-portfolio/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/SimonWBennett/photography-portfolio/actions/workflows/tests.yml)
+![PHP 8.5](https://img.shields.io/badge/PHP-8.5-535b8c)
+![Laravel 13](https://img.shields.io/badge/Laravel-13-c53030)
+![React 19](https://img.shields.io/badge/React-19-116782)
+![TypeScript 5](https://img.shields.io/badge/TypeScript-5-3178c6)
+
+A photography portfolio and content management application by [Simon Bennett](https://github.com/SimonWBennett). Visitors can browse published photo books and read articles. A photographer can upload a JPEG once, use it in several collections and illustrate a blog post from the same library.
+
+The project is **under active development**. It also provides a public record of engineering decisions, from [protecting a photograph during replacement](#replacing-a-photograph-without-losing-the-original) to [handling concurrent menu edits](#reordering-a-menu-while-other-people-edit-it). Each example links to the implementation and its tests.
+
+> [!IMPORTANT]
+> Registration is open and **every authenticated account has administration access**. Use a trusted local environment for evaluation. Review [access and media visibility](#security-and-data-integrity) before making an instance publicly accessible.
+
+## Contents
+
+[Technology stack](#technology-stack) · [Application features](#application-features) · [Screenshots](#screenshots) · [Application architecture](#application-architecture) · [Engineering highlights](#engineering-highlights) · [Security and data integrity](#security-and-data-integrity) · [Local development](#local-development) · [Testing strategy](#testing-strategy) · [Code quality](#code-quality) · [Continuous integration and dependency management](#continuous-integration-and-dependency-management) · [Project status](#project-status) · [Author](#author) · [Licence](#licence)
+
+## Technology stack
+
+The versions below identify the main release lines. See [composer.json](composer.json) and [package.json](package.json) for constraints and the [Composer](composer.lock) and [npm](package-lock.json) lock files for exact versions.
+
+| Area | Technologies and responsibilities |
+| --- | --- |
+| Backend | PHP `^8.5` and Laravel `^13.34` handle HTTP requests, validation, persistence and queues. Fortify 1 provides authentication endpoints. Inertia 3 connects Laravel responses to React pages. |
+| Frontend | React 19 and TypeScript 5 implement the interface. Vite 8 builds assets and runs Wayfinder to generate typed routes. Tailwind CSS 4 and Radix UI provide styling and interface primitives. MDXEditor 4 edits Markdown. |
+| Data persistence | Eloquent maps photographs, books, posts, menu items and users to relational tables. SQLite is the local default. Sessions, cache entries and queued jobs also use the database by default. |
+| Media and publishing | Spatie Media Library 11 manages attachments and conversions. PHP EXIF reads camera metadata and GD produces WebP files. League CommonMark 2 parses Markdown for validation and rendering. |
+| Real-time communication | Laravel Reverb 1 serves WebSockets. Echo 2 and its React integration subscribe to private image updates via the Pusher protocol. |
+| Testing | Pest 5 runs PHP and browser suites. Playwright drives Chromium. Node’s built-in test runner exercises menu ordering. |
+| Code quality | Pint, PHPStan 2 with Larastan 3, ESLint 9, Prettier 3 and the TypeScript compiler check formatting, conventions and types. |
+| Automation | GitHub Actions builds and checks the application. Dependabot proposes updates for Composer, npm and workflow dependencies. |
+
+## Application features
+
+### Public portfolio
+
+- **Photo books** at `/photo-books` list published collections alphabetically. Each `/photo-book/{slug}` page presents an optional cover, description and responsive gallery. Visitors can read captions, browse the lightbox with the arrow keys and open original photographs.
+- **Blog** at `/blog` lists ten articles per page, newest first. Each `/blog/{slug}` page renders the article from Markdown. Drafts, future posts and unpublished books return 404 even when requested directly.
+- **Navigation** uses active links from the main header menu. Child links open on hover or keyboard focus. The [home page](resources/js/pages/home.tsx) currently contains static text about Swaledale.
+
+### Administration
+
+| Area | Available operations |
+| --- | --- |
+| [Photos](resources/js/pages/admin/photos) | Upload a JPEG up to 25 MiB, inspect available EXIF data, edit the title, alternative text and caption, or replace the file. Preview photos, follow conversion status and soft-delete individual or multiple selections across pages. |
+| [Photo books](resources/js/components/photo-book-form.tsx) | Create and edit collections, search the library by title, retain selections across pages, choose a cover and publish or unpublish. Renaming a book preserves its public URL. |
+| [Blog posts](resources/js/components/blog-post-form.tsx) | Write a summary and Markdown body, insert library photos, customise the slug and save a draft, publish or schedule. Edit, return to draft or soft-delete a post. The [editor](resources/js/components/blog-post-editor.tsx) falls back to source text for unsupported Markdown. |
+| [Navigation](resources/js/pages/admin/navigation/index.tsx) | Manage header and footer entries, edit links, toggle visibility and reorder siblings by keyboard or drag and drop. Deleting a parent removes its children. Only the header menu is currently rendered publicly. |
+| [Accounts](resources/js/pages/settings) | Register, sign in and request password resets. Settings include profile editing, account deletion, appearance, password changes, two-factor authentication and passkey controls. See [known limitations](#project-status) for routing issues. |
+
+## Screenshots
+
+Screenshots are pending. To explore the interface locally, follow the [first visit walkthrough](#first-visit).
+
+<!-- Screenshot: Public photo book on desktop and mobile, showing the cover and responsive grid. -->
+<!-- Screenshot: Lightbox with caption and navigation controls. -->
+<!-- Screenshot: Admin photo library showing thumbnails and conversion states. -->
+<!-- Screenshot: Photo-book editor with a selected cover and filtered library. -->
+<!-- Screenshot: Blog editor with the photo picker and publication controls. -->
+
+## Application architecture
+
+Laravel owns routing and persistence. Inertia lets controllers choose a React page and supply its data in the same request. The [application entry point](resources/js/app.tsx) selects the admin layout for page names starting with `admin/` and the site layout by default.
+
+A photo-book edit illustrates how the parts fit together.
+
+1. The [admin routes](routes/admin.php) bind the URL slug to a `PhotoBook`. The [Vite configuration](vite.config.ts) generates Wayfinder links and form helpers from Laravel routes, so React can refer to named operations.
+2. The [controller](app/Http/Controllers/Admin/PhotoBookController.php) receives actions through dependency injection. It supplies the book and a page of image choices as separate Inertia props, allowing searches to refresh the choices independently.
+3. [Form requests](app/Http/Requests/Admin/PhotoBooks) validate the submission. The [update action](app/Actions/PhotoBooks/UpdatePhotoBookAction.php) coordinates the transaction and delegates slug resolution to a shared action. A readonly [selection object](app/Data/PhotoBookImageSelection.php) carries the resulting IDs.
+4. [Laravel resources](app/Http/Resources) shape data for each screen. For example, the library extends the smaller image selector payload with status and caption. React’s [shared pagination component](resources/js/components/image-pagination.tsx) uses generic TypeScript types for these variants.
+
+The application uses different representations for different tasks. [BlogPostData](app/Data/BlogPostData.php) carries validated values and an immutable publication time into a write action. Public controllers such as [PhotoBookController](app/Http/Controllers/PhotoBookController.php) query and map their own display data. The [shared props middleware](app/Http/Middleware/HandleInertiaRequests.php) supplies account and site information across pages.
+
+```text
+app/
+  Actions/               Feature-specific reads and writes
+  Data/                  Typed values passed between operations
+  Events/ and Jobs/      Status notifications and queued conversions
+  Http/                  Controllers, middleware, form requests and resources
+  Models/                Eloquent relationships, casts and media definitions
+  Rules/ and Support/    Markdown checks, image rewriting and slug generation
+database/migrations/     Schema, indexes and relationship constraints
+resources/js/
+  pages/ and layouts/    Public, administration and account screens
+  components/            Forms, image selectors, navigation and UI controls
+  hooks/ and lib/        Stateful interactions and reusable logic
+  types/                 Shared TypeScript definitions
+routes/                  Public, admin, settings and broadcast channel definitions
+tests/                   Pest suites and Node tests
+```
+
+## Engineering highlights
+
+### Replacing a photograph without losing the original
+
+A database rollback cannot undo a file deletion. Spatie’s single-file collection would normally remove the previous file during replacement. [ImageUploadAction](app/Actions/Images/ImageUploadAction.php) requests a lock on the image row, removes the old media record inside the transaction and defers deletion of its files until commit.
+
+The action also registers rollback cleanup for the new files, even if attachment fails after the media row has been inserted. Cleanup is best effort. If queue dispatch fails **after commit**, the action retains the upload and marks it failed only if the same filename is still staged. This avoids prompting a duplicate upload.
+
+[Failure tests](tests/Feature/ImageFailureTest.php) simulate database errors, failed writes and exceptions after copying the file. They compare both the remaining rows and files. [Image management tests](tests/Feature/ImageManagementTest.php) also distinguish metadata-only edits from replacements.
+
+### Keeping background work tied to the right file
+
+A queued conversion may outlive the file it was created for. The [custom conversion job](app/Jobs/PerformImageConversionsJob.php) extends Spatie’s job and conditions each status update on the image still owning that specific media ID. An obsolete job cannot mark a replacement complete or failed.
+
+The normal sequence is `staged → processing → complete`. Completion requires all four conversion flags on a freshly loaded media record. Missing conversions raise an exception and the terminal failure callback records `failed` for current media.
+
+[ImageStatusUpdated](app/Events/ImageStatusUpdated.php) immediately broadcasts the slug and status to the private `admin.images` channel. The [photo library](resources/js/pages/admin/photos/index.tsx) reloads only its `images` prop for visible slugs and refreshes on successful subscription to catch missed changes. [Real-time tests](tests/Feature/ImageRealtimeUpdatesTest.php) cover superseded jobs, incomplete conversions, queue failure, broadcast timing and channel access.
+
+### Serving the right image for each view
+
+The [image model](app/Models/Image.php) defines a cropped 300 × 300 thumbnail and WebP widths of 640, 1,280 and 1,920 pixels. Its `sourceSet()` includes only generated, uncropped variants. This keeps square thumbnails out of the gallery and avoids advertising files still in the queue.
+
+The [gallery](resources/js/pages/photobooks/show.tsx) uses stored dimensions and responsive `sizes`, prioritises the cover and lazy-loads other photographs. The lightbox prefers the large version. [Public book tests](tests/Feature/PublicPhotoBookTest.php) check the returned data and [browser tests](tests/Browser/PortfolioTest.php) check image selection, keyboard navigation and focus restoration.
+
+### Keeping a cover inside its collection
+
+An editor can select photos across searches while another user deletes one. The [request](app/Http/Requests/Admin/PhotoBooks/PhotoBookRequest.php) checks for distinct, active images and requires any cover to belong to the selection. [ValidatePhotoBookImagesAction](app/Actions/PhotoBooks/ValidatePhotoBookImagesAction.php) rechecks membership and resolves slugs in ID order inside the write transaction.
+
+The book and its many-to-many links change together. The [listing action](app/Actions/PhotoBooks/GetPhotoBooksAction.php) uses an existence query to suppress an invalid cover and counts members without loading every photograph. [Action tests](tests/Feature/PhotoBookActionsTest.php) verify that invalid selections leave existing books intact. [Browser tests](tests/Browser/PortfolioTest.php) preserve off-page selections.
+
+### Reordering a menu while other people edit it
+
+The [React hook](resources/js/hooks/use-menu-reordering.ts) previews moves and shows the pending order during a save. The [reorder action](app/Actions/NavigationAdmin/ReorderMenuItemsAction.php) requires consecutive positions starting at one. It checks the complete set of siblings for the same menu, location and parent inside a transaction.
+
+A missing sibling or mixed group invalidates the request. The interface clears the pending order and reports the error. This detects changes in membership, though two edits to the order of an unchanged group can still overwrite one another. See the [request tests](tests/Feature/NavigationReorderingTest.php), [rollback test](tests/Unit/Actions/NavigationAdmin/NavigationActionsTest.php) and [browser scenarios](tests/Browser/NavigationTest.php).
+
+### Rendering Markdown from an editor
+
+The [save request](app/Http/Requests/Admin/BlogPosts/SaveBlogPostRequest.php) applies [SafeMarkdown](app/Rules/SafeMarkdown.php) to the title, summary and body. It checks decoded text, parsed HTML nodes, link references and image destinations. It rejects unsafe schemes, protocol-relative URLs and selected script patterns. These conservative checks can also reject literal code examples.
+
+The [public controller](app/Http/Controllers/BlogPostController.php) independently strips raw HTML and disables unsafe links during rendering. This matters because the [reader](resources/js/pages/blog/show.tsx) inserts the resulting HTML directly. A [CommonMark extension](app/Support/BlogImageExtension.php) looks up candidate media IDs in one query and substitutes the small WebP only for matching library URLs with that conversion available. [Write tests](tests/Feature/BlogPostManagementTest.php) and [public rendering tests](tests/Feature/PublicBlogPostTest.php) exercise both boundaries.
+
+### Limiting work on a library refresh
+
+[GetImagesAction](app/Actions/Images/GetImagesAction.php) counts matches, bounds the requested page and reuses the count when paginating. It loads six images with their media, so deleting the final page can return the user to a valid page. Public menu data is evaluated lazily and skipped on admin routes. [Pagination tests](tests/Feature/PortfolioPaginationTest.php) check model hydration, navigation queries and partial refreshes.
+
+## Security and data integrity
+
+- **Access control.** Laravel’s web middleware provides session handling and CSRF protection. The [admin route group](bootstrap/app.php) requires authentication. [AdminMiddleware](app/Http/Middleware/AdminMiddleware.php) shares navigation data. It does not check roles. The [image channel](routes/channels.php) also accepts any signed-in user.
+- **Accounts.** [Fortify configuration](config/fortify.php) enables registration, password resets, two-factor authentication and passkeys. The [provider](app/Providers/FortifyServiceProvider.php) defines rate limits. The [user model](app/Models/User.php) hashes passwords and hides credentials. [UserResource](app/Http/Resources/UserResource.php) explicitly selects fields shared with React.
+- **Uploads.** [SaveImageRequest](app/Http/Requests/Admin/Images/SaveImageRequest.php) validates the file, size, title and generated slug. The upload action checks readable JPEG dimensions, generates a ULID filename and extracts selected camera, lens, exposure and date fields. Missing EXIF is tolerated. [EXIF tests](tests/Feature/ImageExifTest.php) check which fields are stored.
+- **Media visibility.** Uploads use the public disk, including original JPEGs. Selecting EXIF fields for the database does not remove metadata from the original. Unpublishing a book restricts the page, and soft-deleting a photo retains its media. Neither operation provides private file access.
+- **Writes.** Models declare fillable attributes. Requests and actions select accepted fields, and database uniqueness constraints back up slug validation. The [book membership table](database/migrations/2026_11_23_000001_create_image_photo_book_table.php) uses foreign keys and a composite primary key to prevent duplicate pairs. The [cover reference](database/migrations/2026_11_23_000000_create_photo_books_table.php) becomes null on physical deletion. Row-lock behaviour depends on the database engine.
+- **Dependencies.** Lock files and scheduled update proposals support review. The checked-in CI workflow has no dedicated vulnerability audit step.
+
+## Local development
+
+### Requirements
+
+| Requirement | Details |
+| --- | --- |
+| PHP | 64-bit PHP 8.5 and Composer 2. Enable EXIF, Fileinfo, PDO SQLite and GD with JPEG and WebP support for the setup below. |
+| PHP extensions | The locked packages also check Ctype, cURL, Date, DOM, Filter, Hash, Iconv, JSON, Libxml, Mbstring, OpenSSL, PCRE, Phar, Reflection, Session, SimpleXML, Sockets, Tokenizer, XML, XMLWriter and Zlib. Some are built in or provided by polyfills. |
+| Frontend | Node.js 26 matches [.nvmrc](.nvmrc) and CI. Use the accompanying npm and the committed lock file. No separate npm version is pinned. |
+| Storage | PHP needs write access to `database/`, `storage/` and `bootstrap/cache/`. Allow creation of the public storage link. For full-size uploads, allow at least 25 MiB per file and a larger request body in PHP and the web server. |
+
+SQLite, database queues and the log mailer avoid separate database, Redis and mail services. A queue listener is needed for asynchronous conversions. Reverb is needed for live delivery. Chromium is only required for browser tests. Telescope is registered locally when installed.
+
+### 1. Clone and prepare the environment
+
+Run these commands in a POSIX shell. In PowerShell, use `Copy-Item .env.example .env` for the copy step.
+
+```bash
+git clone https://github.com/SimonWBennett/photography-portfolio.git
+cd photography-portfolio
+cp .env.example .env
+```
+
+Keep the SQLite defaults from [.env.example](.env.example) and leave `DB_DATABASE` unset to use `database/database.sqlite`. Set `APP_URL` to the exact origin used in the browser. The following example uses the local server started by `composer dev`.
+
+### 2. Configure broadcasting before building assets
+
+For live updates, edit the existing entries and add the missing ones in `.env`. Replace the example key and secret with local values. Keep the secret server-side.
+
+```dotenv
+APP_URL=http://localhost:8000
+DB_CONNECTION=sqlite
+QUEUE_CONNECTION=database
+CACHE_STORE=database
+SESSION_DRIVER=database
+
+BROADCAST_CONNECTION=reverb
+REVERB_APP_ID=photography-local
+REVERB_APP_KEY=replace-with-local-key
+REVERB_APP_SECRET=replace-with-local-secret
+REVERB_SERVER_HOST=127.0.0.1
+REVERB_SERVER_PORT=8080
+REVERB_HOST=127.0.0.1
+REVERB_PORT=8080
+REVERB_SCHEME=http
+
+VITE_REVERB_APP_KEY="${REVERB_APP_KEY}"
+VITE_REVERB_HOST="${REVERB_HOST}"
+VITE_REVERB_PORT="${REVERB_PORT}"
+VITE_REVERB_SCHEME="${REVERB_SCHEME}"
+```
+
+The [Reverb server](config/reverb.php) listens on `REVERB_SERVER_*`. [Laravel’s broadcaster](config/broadcasting.php) connects using `REVERB_HOST`, port and scheme. Echo reads the `VITE_REVERB_*` values in the browser. Restart Vite or rebuild after changing these values. An HTTPS site needs a compatible secure WebSocket endpoint.
+
+**Without live updates**, keep `BROADCAST_CONNECTION=log` and supply the Vite key and host as CI does (`VITE_REVERB_APP_KEY=testing` and `VITE_REVERB_HOST=localhost`). Echo is configured unconditionally, so the browser may still attempt a connection. Refresh the library manually to see conversion results.
+
+### 3. Install, migrate and build
+
+On a fresh checkout with a dedicated local database, run the [Composer setup script](composer.json).
+
+```bash
+composer setup
+composer check-platform-reqs
+php artisan storage:link --no-interaction
+php artisan app:build-admin-menu --no-interaction
+```
+
+`composer setup` runs `composer install`, copies the environment file if missing, runs `php artisan key:generate` and `php artisan migrate --force`, then runs `npm ci` and `npm run build`. The migration command can create the default SQLite file. **Avoid rerunning setup on an existing installation** because it regenerates the application key and forces migrations.
+
+The [storage link](config/filesystems.php) exposes `storage/app/public` at `public/storage`. The header expects an optional local logo at `storage/app/public/logo.webp`, which is absent from the checkout. The [menu command](app/Console/Commands/BuildAdminMenu.php) caches links from admin route metadata. Run it again after clearing the application cache or changing those links.
+
+### 4. Start the application
+
+For live updates, start Reverb in its own terminal and leave it running.
+
+```bash
+php artisan reverb:start --no-interaction
+```
+
+In another terminal, start the development server, queue listener and Vite together.
+
+```bash
+composer dev
+```
+
+Open `http://localhost:8000` for the example above. If Laravel Herd already serves the project, use its site origin for `APP_URL` and run the following two commands in separate terminals in place of `composer dev`.
+
+```bash
+php artisan queue:listen --tries=1 --timeout=0 --no-interaction
+npm run dev
+```
+
+For compiled assets without hot reloading, use `npm run build` in place of the Vite development process. Keep the queue listener running. The default `MAIL_MAILER=log` writes reset messages to the application log.
+
+### First visit
+
+1. Create a local account at `/register` or sign in at `/login`. If redirected to `/dashboard`, open `/admin` directly. Seeding is unnecessary.
+2. Upload a JPEG at `/admin/photos/upload`. Watch `/admin/photos` for completion. If it remains staged, check the queue listener.
+3. Create a book at `/admin/photo-books/create`, select the photo, choose a cover and publish. Open `/photo-books` as a guest.
+4. Create an article at `/admin/blog-posts/create`. Compare a draft with a post whose publication time has passed at `/blog`.
+5. Add links to `/photo-books` and `/blog` in the main header at `/admin/navigation`. The public menu is separate from the cached admin menu.
+
+## Testing strategy
+
+[Pest configuration](tests/Pest.php) applies Laravel’s test case and `RefreshDatabase` to all three PHP suites, including database-backed unit tests. [phpunit.xml](phpunit.xml) selects in-memory SQLite, synchronous queues, array sessions and cache, and a null broadcaster. Tests can replace those defaults with fakes or mocks.
+
+| Suite | Representative coverage |
+| --- | --- |
+| [Unit](tests/Unit) | [Slug normalisation](tests/Unit/TitleSlugTest.php), menu casts and ordering, a parent disappearing between validation and creation, and transaction rollback. |
+| [Feature](tests/Feature) | HTTP validation, guest access, shared account fields, publication boundaries, storage failures and conversion events. [Image management](tests/Feature/ImageManagementTest.php) rejects disguised PNGs and oversized files. [Channel tests](tests/Feature/ImageRealtimeUpdatesTest.php) use a mocked transport. |
+| [Browser](tests/Browser) | Chromium exercises selection across pages, unsaved edits, focus restoration, drag and keyboard ordering, [Markdown paste and scheduling](tests/Browser/BlogPostCreateTest.php) and [guest reading](tests/Browser/BlogReadingTest.php). |
+| [Frontend](tests/menu-order.test.mjs) | Node tests the [ordering functions](resources/js/lib/menu-order.ts) for immutability, sibling boundaries and preservation of children and unrelated groups. |
+
+After setup, run individual suites from the repository root.
+
+```bash
+vendor/bin/pest --compact --testsuite=Unit
+vendor/bin/pest --compact --testsuite=Feature
+npm test
+```
+
+Browser tests need built assets and Chromium. Setup already builds the assets. Rebuild after frontend changes. On Linux, CI uses `npx playwright install --with-deps chromium` to include system libraries.
+
+```bash
+npx playwright install chromium
+vendor/bin/pest --compact --testsuite=Browser
+```
+
+Run `vendor/bin/pest` for all PHP suites, or target a failure path with `vendor/bin/pest --compact tests/Feature/ImageFailureTest.php`. The test configuration loads [a Node helper](tests/playwright-stdin.mjs) for Playwright. The suites do not require a running Reverb instance or external queue worker.
+
+## Code quality
+
+The [project conventions](.ai/rules/index.md) group actions by feature, use descriptive names and typed method signatures, and favour explicit route binding and validated inputs. Straightforward React forms use Inertia’s `Form` component. More involved interactions keep state in components and hooks.
+
+| Command | Check |
+| --- | --- |
+| `composer lint:check` | [Pint](pint.json) checks the Laravel formatting preset. |
+| `composer types:check` | [PHPStan and Larastan](phpstan.neon) analyse application code, bootstrap, configuration, database code and routes at level 7. |
+| `npm run lint:check` | [ESLint](eslint.config.js) checks JavaScript, TypeScript and React conventions. |
+| `npm run format:check` | [Prettier](.prettierrc) checks resources, including Tailwind class ordering. |
+| `npm run types:check` | [Strict TypeScript](tsconfig.json) checks the frontend without emitting files. Build first to generate Wayfinder imports. |
+
+`composer test` clears cached configuration, checks PHP formatting and types, then runs the PHP suites. `composer ci:check` runs frontend linting, formatting, type checking and Node tests before `composer test`. Both require browser prerequisites. To apply formatting or automatic fixes, use `composer lint`, `npm run format` or `npm run lint`.
+
+## Continuous integration and dependency management
+
+The [tests workflow](.github/workflows/tests.yml) runs on pushes to `main`, pull requests and manual dispatch. Its Ubuntu job has read-only repository contents permission and uses actions pinned to commit hashes.
+
+1. Check out the repository and configure PHP 8.5, Composer 2 and Node.js 26 with npm caching.
+2. Run `composer setup` with a test Echo key and host, installing dependencies, migrating SQLite and compiling frontend assets.
+3. Install Chromium and its system dependencies, then run `composer ci:check`.
+
+[Dependabot](.github/dependabot.yml) checks GitHub Actions, Composer and npm weekly with a five-day default cooldown. It groups workflow updates and groups minor and patch updates separately for Composer and npm. Scheduled version updates ignore major releases for those two package managers.
+
+## Project status
+
+The photo library, public books, blog and menu editor are implemented. The [admin home](resources/js/pages/admin/home.tsx) is a placeholder. Photo books are the collection mechanism and the admin routes currently support creation and editing without a book deletion endpoint.
+
+Known limitations include the access model described above and the following integration gaps.
+
+- [Fortify](config/fortify.php) defaults to `/dashboard`, while the admin landing page is `/admin`. The registered [settings routes](routes/settings.php) also sit under `/admin`. The settings redirect targets `/settings/profile`, and the [profile update](app/Http/Controllers/Settings/ProfileController.php) and passkey discovery endpoint reference route names without the `admin.` prefix. These redirects and discovery links can fail.
+- Email verification is enabled in configuration, but [User](app/Models/User.php) does not implement `MustVerifyEmail`. A verified address is not an administration requirement.
+- Publication is controlled at book level. The [public gallery](app/Http/Controllers/PhotoBookController.php) does not filter attached photos by the individual image’s `published` field.
+
+## Author
+
+[Simon Bennett](https://github.com/SimonWBennett) develops this application as a working photography portfolio and a publicly accessible example of his approach to software design, implementation and testing.
+
+## Licence
+
+The repository contains no standalone project licence. [Composer metadata](composer.json) lists MIT alongside the Laravel starter-kit package details. The [site footer](resources/js/layouts/blocks/site-footer.tsx) separately reserves rights in the photographs, text, graphics, branding and other original site content. The intended licence for the application code remains to be clarified.
