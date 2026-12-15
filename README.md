@@ -5,6 +5,7 @@
 ![Laravel 13](https://img.shields.io/badge/Laravel-13-c53030)
 ![React 19](https://img.shields.io/badge/React-19-116782)
 ![TypeScript 5](https://img.shields.io/badge/TypeScript-5-3178c6)
+[![Licence: MIT](https://img.shields.io/badge/licence-MIT-287745)](LICENSE)
 
 A photography portfolio and content management application by [Simon Bennett](https://github.com/SimonWBennett). Visitors can browse published photo books and read articles. A photographer can upload a JPEG once, use it in several collections and illustrate a blog post from the same library.
 
@@ -316,4 +317,6 @@ Known limitations include the access model described above and the following int
 
 ## Licence
 
-The repository contains no standalone project licence. [Composer metadata](composer.json) lists MIT alongside the Laravel starter-kit package details. The [site footer](resources/js/layouts/blocks/site-footer.tsx) separately reserves rights in the photographs, text, graphics, branding and other original site content. The intended licence for the application code remains to be clarified.
+Simon Bennett licenses the application code and accompanying documentation under the [MIT Licence](LICENSE).
+
+Photographs, articles, graphics, branding and other original portfolio content are excluded from this licence. Unless otherwise stated, Simon Bennett reserves all rights to that content. See the [site copyright notice](resources/js/layouts/blocks/site-footer.tsx).

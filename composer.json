@@ -1,13 +1,25 @@
 {
     "$schema": "https://getcomposer.org/schema.json",
-    "name": "laravel/react-starter-kit",
+    "name": "simonwbennett/photography-portfolio",
     "type": "project",
-    "description": "The skeleton application for the Laravel framework.",
+    "description": "A photography portfolio and CMS for managing images, publishing photo books and writing Markdown articles with Laravel, Inertia, React and TypeScript.",
     "keywords": [
+        "photography",
+        "portfolio",
+        "cms",
         "laravel",
-        "framework"
+        "inertia",
+        "react",
+        "typescript"
     ],
+    "homepage": "https://github.com/SimonWBennett/photography-portfolio",
     "license": "MIT",
+    "authors": [
+        {
+            "name": "Simon Bennett",
+            "homepage": "https://github.com/SimonWBennett"
+        }
+    ],
     "require": {
         "php": "^8.5",
         "inertiajs/inertia-laravel": "^3.0",
