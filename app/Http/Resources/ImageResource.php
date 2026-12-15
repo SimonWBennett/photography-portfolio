@@ -16,7 +16,6 @@ class ImageResource extends JsonResource
         return [
             ...ImageOptionResource::make($this->resource)->toArray($request),
             'status' => $this->status->value,
-            'alt_text' => $this->alt_text,
             'caption' => $this->caption,
         ];
     }

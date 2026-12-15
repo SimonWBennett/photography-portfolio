@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\BlogPostController;
 use App\Http\Controllers\Admin\ImageController;
 use App\Http\Controllers\Admin\NavigationController;
 use App\Http\Controllers\Admin\PhotoBookController;
@@ -73,6 +74,36 @@ Route::get('photo-books/{photoBook:slug}/edit', [PhotoBookController::class, 'ed
 
 Route::put('photo-books/{photoBook:slug}', [PhotoBookController::class, 'update'])
     ->name('photo-books.update');
+
+Route::get('blog-posts', [BlogPostController::class, 'index'])
+    ->name('blog-posts.index')
+    ->setMetadata([
+        'key' => 'blog-posts',
+        'label' => 'Blog Posts',
+        'parent' => null,
+        'order' => 27,
+    ]);
+
+Route::get('blog-posts/create', [BlogPostController::class, 'create'])
+    ->name('blog-posts.create')
+    ->setMetadata([
+        'key' => 'blog-posts.create',
+        'label' => 'Create',
+        'parent' => 'blog-posts',
+        'order' => 37,
+    ]);
+
+Route::post('blog-posts', [BlogPostController::class, 'store'])
+    ->name('blog-posts.store');
+
+Route::get('blog-posts/{blogPost:slug}/edit', [BlogPostController::class, 'edit'])
+    ->name('blog-posts.edit');
+
+Route::put('blog-posts/{blogPost:slug}', [BlogPostController::class, 'update'])
+    ->name('blog-posts.update');
+
+Route::delete('blog-posts/{blogPost:slug}', [BlogPostController::class, 'destroy'])
+    ->name('blog-posts.destroy');
 
 Route::get('navigation', [NavigationController::class, 'index'])
     ->name('navigation')

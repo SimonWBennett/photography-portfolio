@@ -9,12 +9,13 @@ use Illuminate\Http\Resources\Json\JsonResource;
 /** @mixin Image */
 class ImageOptionResource extends JsonResource
 {
-    /** @return array{slug: string, title: string, thumbnail: string|null, url: string|null} */
+    /** @return array{slug: string, title: string, alt_text: string|null, thumbnail: string|null, url: string|null} */
     public function toArray(Request $request): array
     {
         return [
             'slug' => $this->slug,
             'title' => $this->title,
+            'alt_text' => $this->alt_text,
             'thumbnail' => $this->resource->thumbnailUrl(),
             'url' => $this->resource->previewUrl(),
         ];

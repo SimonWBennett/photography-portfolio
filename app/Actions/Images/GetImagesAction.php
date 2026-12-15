@@ -12,9 +12,13 @@ final class GetImagesAction
 {
     private const int PAGE_SIZE = 6;
 
-    public function paginate(bool $selector = false): AnonymousResourceCollection
+    public function paginate(bool $selector = false, bool $requireMedia = false): AnonymousResourceCollection
     {
-        $query = Image::query()->select(['id', 'slug', 'title'])->orderBy('id');
+        $query = Image::query()->select(['id', 'slug', 'title', 'alt_text'])->orderBy('id');
+
+        if ($requireMedia) {
+            $query->whereHas('media', fn ($media) => $media->where('collection_name', 'images'));
+        }
 
         if ($selector) {
             $search = request()->string('search')->trim()->limit(255, '')->toString();
@@ -22,7 +26,7 @@ final class GetImagesAction
                 $query->whereLike('title', '%'.$search.'%');
             }
         } else {
-            $query->addSelect(['status', 'alt_text', 'caption']);
+            $query->addSelect(['status', 'caption']);
         }
 
         $total = $query->count();
