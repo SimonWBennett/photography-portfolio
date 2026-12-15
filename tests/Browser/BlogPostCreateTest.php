@@ -1,11 +1,10 @@
 <?php
 
 use App\Models\BlogPost;
-use App\Models\User;
 use Carbon\CarbonImmutable;
 
 it('hides the publish time and discards it when saving a draft', function () {
-    $this->actingAs(User::factory()->create());
+    $this->actingAsAdmin();
 
     visit(route('admin.blog-posts.index', absolute: false))
         ->click('Create Blog Post')
@@ -28,7 +27,7 @@ it('hides the publish time and discards it when saving a draft', function () {
 });
 
 it('schedules a future post using the selected local time and custom slug', function () {
-    $this->actingAs(User::factory()->create());
+    $this->actingAsAdmin();
 
     $page = visit(route('admin.blog-posts.create', absolute: false))
         ->type('#title', 'Forest walk')
@@ -51,7 +50,7 @@ it('schedules a future post using the selected local time and custom slug', func
 });
 
 it('pastes only Markdown text and keeps existing work after a rejected paste', function () {
-    $this->actingAs(User::factory()->create());
+    $this->actingAsAdmin();
     $page = visit(route('admin.blog-posts.create', absolute: false))
         ->click('#body [contenteditable="true"]');
 
@@ -77,7 +76,7 @@ it('pastes only Markdown text and keeps existing work after a rejected paste', f
 });
 
 it('rejects unsafe editor contents without creating a post', function (string $body) {
-    $this->actingAs(User::factory()->create());
+    $this->actingAsAdmin();
 
     visit(route('admin.blog-posts.create', absolute: false))
         ->type('#title', 'A walk')

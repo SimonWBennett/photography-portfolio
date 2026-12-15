@@ -2,7 +2,6 @@
 
 use App\Models\BlogPost;
 use App\Models\Image;
-use App\Models\User;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
@@ -10,7 +9,7 @@ use Illuminate\Support\Facades\Storage;
 it('inserts a library photo as Markdown and reopens the image when editing', function () {
     Storage::fake('public', ['url' => config('filesystems.disks.public.url')]);
     Queue::fake();
-    $this->actingAs(User::factory()->create());
+    $this->actingAsAdmin();
     Image::create(['filename' => 'missing.jpg', 'title' => 'Missing media']);
     $photo = Image::create(['filename' => 'sea.jpg', 'title' => 'Blue sea', 'alt_text' => 'Waves below cliffs']);
     $media = $photo->addMedia(UploadedFile::fake()->image('sea.jpg'))->toMediaCollection('images', 'public');
@@ -40,7 +39,7 @@ it('inserts a library photo as Markdown and reopens the image when editing', fun
 it('paginates available photos and inserts a title as fallback alt text on edit', function () {
     Storage::fake('public', ['url' => config('filesystems.disks.public.url')]);
     Queue::fake();
-    $this->actingAs(User::factory()->create());
+    $this->actingAsAdmin();
     $post = BlogPost::factory()->create(['body' => 'Existing text']);
     foreach (range(1, 7) as $number) {
         $photo = Image::create(['filename' => "$number.jpg", 'title' => "Landscape $number"]);
@@ -59,7 +58,7 @@ it('paginates available photos and inserts a title as fallback alt text on edit'
 it('inserts a photo alongside Markdown that needs the source editor', function () {
     Storage::fake('public', ['url' => config('filesystems.disks.public.url')]);
     Queue::fake();
-    $this->actingAs(User::factory()->create());
+    $this->actingAsAdmin();
     $post = BlogPost::factory()->create(['body' => "~~~text\nField notes\n~~~"]);
     $photo = Image::create(['filename' => 'hills.jpg', 'title' => 'Green hills']);
     $media = $photo->addMedia(UploadedFile::fake()->image('hills.jpg'))->toMediaCollection('images', 'public');

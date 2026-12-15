@@ -3,11 +3,13 @@
 use App\Http\Middleware\AdminMiddleware;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\RequireTwoFactorAuthentication;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Middleware\SubstituteBindings;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -17,13 +19,15 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
 
         then: function () {
-            Route::middleware(['web', 'auth', AdminMiddleware::class])
+            Route::middleware(['web', 'auth', RequireTwoFactorAuthentication::class, AdminMiddleware::class])
                 ->prefix('admin')
                 ->name('admin.')
                 ->group(base_path('routes/admin.php'));
         }
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->prependToPriorityList(SubstituteBindings::class, RequireTwoFactorAuthentication::class);
+        $middleware->redirectUsersTo(fn (): string => route('admin.home'));
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
         $middleware->trimStrings(except: ['body']);
 

@@ -4,6 +4,7 @@ use App\Http\Controllers\Admin\BlogPostController;
 use App\Http\Controllers\Admin\ImageController;
 use App\Http\Controllers\Admin\NavigationController;
 use App\Http\Controllers\Admin\PhotoBookController;
+use App\Http\Controllers\Admin\UserController;
 use Illuminate\Support\Facades\Route;
 
 Route::inertia('/', 'admin/home')
@@ -131,5 +132,17 @@ Route::patch('navigation/{menuItem}', [NavigationController::class, 'update'])
 Route::delete('navigation/{menuItem}', [NavigationController::class, 'destroy'])
     ->whereNumber('menuItem')
     ->name('navigation.destroy');
+
+Route::get('users/create', [UserController::class, 'create'])
+    ->name('users.create')
+    ->setMetadata([
+        'key' => 'users.create',
+        'label' => 'Add user',
+        'parent' => null,
+        'order' => 40,
+    ]);
+
+Route::post('users', [UserController::class, 'store'])
+    ->name('users.store');
 
 require __DIR__.'/settings.php';

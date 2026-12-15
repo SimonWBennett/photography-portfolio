@@ -2,13 +2,12 @@
 
 use App\Models\Image;
 use App\Models\PhotoBook;
-use App\Models\User;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 
 it('keeps selected photos while paging through the library', function () {
-    $this->actingAs(User::factory()->create());
+    $this->actingAsAdmin();
     foreach (range(1, 7) as $i) {
         Image::create(['title' => "Photo $i", 'filename' => "$i.jpg"]);
     }
@@ -21,7 +20,7 @@ it('keeps selected photos while paging through the library', function () {
 });
 
 it('preserves a cover and included images across searches and shows the persisted URL', function () {
-    $this->actingAs(User::factory()->create());
+    $this->actingAsAdmin();
     foreach (range(1, 7) as $i) {
         Image::create(['title' => "View $i", 'filename' => "$i.jpg"]);
     }
@@ -61,7 +60,7 @@ it('keeps focus on the gallery opener and browses large conversions', function (
 });
 
 it('allows keeping or discarding unsaved photo edits', function () {
-    $this->actingAs(User::factory()->create());
+    $this->actingAsAdmin();
     $image = Image::create(['title' => 'Lake', 'filename' => 'lake.jpg']);
     $page = visit('/admin/photos/lake/edit');
 

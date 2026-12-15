@@ -1,12 +1,11 @@
 <?php
 
-use App\Models\User;
 use Illuminate\Support\Facades\Cache;
 use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function () {
     $this->withoutVite();
-    $this->actingAs(User::factory()->create());
+    $this->actingAsAdmin();
 });
 
 it('shares an empty admin menu when the cache is empty', function () {

@@ -1,14 +1,13 @@
 <?php
 
 use App\Models\BlogPost;
-use App\Models\User;
 use Inertia\Testing\AssertableInertia as Assert;
 
 it('lists active blog posts without sending their bodies', function () {
     $post = BlogPost::factory()->create();
     BlogPost::factory()->trashed()->create();
 
-    $this->withoutVite()->actingAs(User::factory()->create())
+    $this->withoutVite()->actingAsAdmin()
         ->get(route('admin.blog-posts.index'))
         ->assertInertia(fn (Assert $page) => $page->component('admin/blog-posts/index')
             ->has('blogPosts.data', 1)
@@ -23,7 +22,7 @@ it('marks only future posts as scheduled on the index', function () {
     BlogPost::factory()->create(['published_at' => now()]);
     BlogPost::factory()->create(['published_at' => now()->addSecond()]);
 
-    $this->withoutVite()->actingAs(User::factory()->create())
+    $this->withoutVite()->actingAsAdmin()
         ->get(route('admin.blog-posts.index'))
         ->assertInertia(fn (Assert $page) => $page
             ->where('blogPosts.data.0.is_scheduled', true)
@@ -47,7 +46,7 @@ it('returns 401 to guests for all blog post routes', function () {
 });
 
 it('provides draft defaults and saves Markdown without accepting system fields', function () {
-    $this->actingAs(User::factory()->create());
+    $this->actingAsAdmin();
     $this->getJson(route('admin.blog-posts.create'))
         ->assertOk()->assertJsonPath('data.body', '')->assertJsonPath('data.published_at', null);
 
@@ -66,7 +65,7 @@ it('provides draft defaults and saves Markdown without accepting system fields',
 });
 
 it('loads an edit by slug and keeps its URL when scheduling a renamed post', function () {
-    $this->actingAs(User::factory()->create());
+    $this->actingAsAdmin();
     $post = BlogPost::factory()->create(['slug' => 'sea']);
     $this->getJson(route('admin.blog-posts.edit', 'sea'))
         ->assertOk()->assertJsonPath('data.id', $post->id)->assertJsonPath('data.body', $post->body);
@@ -79,7 +78,7 @@ it('loads an edit by slug and keeps its URL when scheduling a renamed post', fun
 });
 
 it('preserves a scheduled time when omitted and allows returning to a draft', function () {
-    $this->actingAs(User::factory()->create());
+    $this->actingAsAdmin();
     $post = BlogPost::factory()->create(['published_at' => '2027-01-01 12:00:00']);
     $input = $post->only('title', 'slug', 'summary', 'body');
 
@@ -92,7 +91,7 @@ it('preserves a scheduled time when omitted and allows returning to a draft', fu
 });
 
 it('soft deletes posts and returns 404 when editing deleted posts', function () {
-    $this->actingAs(User::factory()->create());
+    $this->actingAsAdmin();
     $post = BlogPost::factory()->create();
 
     $this->deleteJson(route('admin.blog-posts.destroy', $post))->assertNoContent();
@@ -103,7 +102,7 @@ it('soft deletes posts and returns 404 when editing deleted posts', function () 
 });
 
 it('returns 422 for missing content', function () {
-    $this->actingAs(User::factory()->create())->postJson(route('admin.blog-posts.store'))
+    $this->actingAsAdmin()->postJson(route('admin.blog-posts.store'))
         ->assertUnprocessable()->assertJsonValidationErrors(['title', 'slug', 'summary', 'body']);
 
     $this->assertDatabaseCount(BlogPost::class, 0);
@@ -113,7 +112,7 @@ it('returns 422 for a reserved slug and an invalid publication time', function (
     $post = BlogPost::factory()->trashed()->create();
     $input = BlogPost::factory()->raw(['slug' => $post->slug, 'published_at' => '2026-02-31 10:00:00']);
 
-    $this->actingAs(User::factory()->create())->postJson(route('admin.blog-posts.store'), $input)
+    $this->actingAsAdmin()->postJson(route('admin.blog-posts.store'), $input)
         ->assertUnprocessable()->assertJsonValidationErrors(['slug', 'published_at']);
 
     $this->assertDatabaseCount(BlogPost::class, 1);
@@ -122,7 +121,7 @@ it('returns 422 for a reserved slug and an invalid publication time', function (
 it('returns 422 for unsafe content and invalid slugs on creation', function () {
     $input = BlogPost::factory()->raw(['slug' => '../path', 'body' => '[open](javascript:alert(1))']);
 
-    $this->actingAs(User::factory()->create())->postJson(route('admin.blog-posts.store'), $input)
+    $this->actingAsAdmin()->postJson(route('admin.blog-posts.store'), $input)
         ->assertUnprocessable()->assertJsonValidationErrors(['slug', 'body']);
 
     $this->assertDatabaseCount(BlogPost::class, 0);
@@ -132,7 +131,7 @@ it('returns 422 without changing a post for unsafe input', function (string $fie
     $post = BlogPost::factory()->create();
     $input = BlogPost::factory()->raw([$field => $value]);
 
-    $this->actingAs(User::factory()->create())->putJson(route('admin.blog-posts.update', $post), $input)
+    $this->actingAsAdmin()->putJson(route('admin.blog-posts.update', $post), $input)
         ->assertUnprocessable()->assertJsonValidationErrors([$field => "The $field must not contain HTML, JavaScript or unsafe links."]);
 
     $this->assertDatabaseHas(BlogPost::class, $post->getAttributes());

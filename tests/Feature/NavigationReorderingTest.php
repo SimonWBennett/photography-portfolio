@@ -1,10 +1,9 @@
 <?php
 
 use App\Models\MenuItem;
-use App\Models\User;
 
 beforeEach(function () {
-    $this->actingAs(User::factory()->create());
+    $this->actingAsAdmin();
 });
 
 it('saves every top-level position without modifying children or other menus and locations', function () {

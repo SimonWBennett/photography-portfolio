@@ -82,7 +82,7 @@ it('broadcasts processing immediately before conversions run', function () {
             expect($broadcasted)->toBeTrue();
             expect($this->image->fresh()->status)->toBe(ImageStatus::PROCESSING);
 
-            $this->actingAs(User::factory()->create())
+            $this->actingAsAdmin()
                 ->get(route('admin.photos.index'))
                 ->assertInertia(fn (Assert $page) => $page
                     ->where('images.data.0.status', 'processing'));
@@ -117,7 +117,7 @@ it('broadcasts terminal conversion failures', function () {
 });
 
 it('serves the thumbnail webp URL only once that conversion is generated', function () {
-    $this->actingAs(User::factory()->create())->get(route('admin.photos.index'))
+    $this->actingAsAdmin()->get(route('admin.photos.index'))
         ->assertInertia(fn (Assert $page) => $page->component('admin/photos/index')
             ->where('images.data.0.thumbnail', null)
             ->where('images.data.0.url', $this->media->getFullUrl())
@@ -139,11 +139,21 @@ it('allows authenticated admins to subscribe to image updates', function () {
         ->with('private-admin.images', '123.456')
         ->andReturn('{"auth":"test-signature"}');
 
-    $this->actingAs(User::factory()->create())
+    $this->actingAsAdmin()
         ->postJson('/broadcasting/auth', [
             'socket_id' => '123.456',
             'channel_name' => 'private-admin.images',
         ])->assertOk()->assertJsonStructure(['auth']);
+});
+
+it('rejects image subscriptions before two-factor verification', function () {
+    $this->pusher->shouldNotReceive('authorizeChannel');
+
+    $this->actingAs(User::factory()->withTwoFactor()->create())
+        ->postJson('/broadcasting/auth', [
+            'socket_id' => '123.456',
+            'channel_name' => 'private-admin.images',
+        ])->assertForbidden();
 });
 
 it('rejects guest subscriptions to image updates', function () {
@@ -169,5 +179,5 @@ it('registers all required conversions and prefers the medium preview', function
     $names = ConversionCollection::createForMedia($this->media)->map(fn ($conversion) => $conversion->getName())->all();
     expect($names)->toEqualCanonicalizing(['thumbnail', 'large', 'medium', 'small']);
     $this->media->markAsConversionGenerated('medium');
-    $this->actingAs(User::factory()->create())->get('/admin/photos')->assertInertia(fn (Assert $p) => $p->where('images.data.0.url', $this->media->getFullUrl('medium')));
+    $this->actingAsAdmin()->get('/admin/photos')->assertInertia(fn (Assert $p) => $p->where('images.data.0.url', $this->media->getFullUrl('medium')));
 });

@@ -2,11 +2,10 @@
 
 use App\Models\Image;
 use App\Models\PhotoBook;
-use App\Models\User;
 use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function () {
-    $this->actingAs(User::factory()->create());
+    $this->actingAsAdmin();
 });
 
 it('creates, lists, edits and updates a photo book through the admin routes', function () {

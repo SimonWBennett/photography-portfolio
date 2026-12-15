@@ -4,12 +4,11 @@ use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\Image;
 use App\Models\MenuItem;
 use App\Models\PhotoBook;
-use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function () {
-    $this->actingAs(User::factory()->create());
+    $this->actingAsAdmin();
     foreach (range(1, 8) as $id) {
         Image::create(['title' => "View $id", 'filename' => "$id.jpg"]);
     }

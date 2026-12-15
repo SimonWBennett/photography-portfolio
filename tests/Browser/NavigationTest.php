@@ -1,10 +1,9 @@
 <?php
 
 use App\Models\MenuItem;
-use App\Models\User;
 
 beforeEach(function () {
-    $this->actingAs(User::factory()->create());
+    $this->actingAsAdmin();
     $this->first = MenuItem::factory()->create(['text' => 'Alpha', 'position' => 1]);
     $this->second = MenuItem::factory()->create(['text' => 'Bravo', 'position' => 2]);
     MenuItem::factory()->create(['text' => 'Charlie', 'parent_id' => $this->first->id]);
