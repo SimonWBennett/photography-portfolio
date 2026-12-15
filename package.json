@@ -1,5 +1,13 @@
 {
     "$schema": "https://www.schemastore.org/package.json",
+    "name": "photography-portfolio",
+    "description": "A photography portfolio and CMS for managing images, publishing photo books and writing Markdown articles with Laravel, Inertia, React and TypeScript.",
+    "author": "Simon Bennett (https://github.com/SimonWBennett)",
+    "license": "MIT",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/SimonWBennett/photography-portfolio.git"
+    },
     "private": true,
     "type": "module",
     "scripts": {
