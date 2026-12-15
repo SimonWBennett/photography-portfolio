@@ -2,7 +2,6 @@
 
 use App\Models\Image;
 use App\Models\PhotoBook;
-use App\Models\User;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
@@ -112,10 +111,9 @@ it('returns not found for missing and deleted photobook slugs', function () {
 });
 
 it('lets an admin publish and unpublish a photobook', function () {
-    $admin = User::factory()->create();
     $data = ['title' => 'New Book', 'description' => 'A new collection.', 'image_slugs' => []];
 
-    $this->actingAs($admin)->post(route('admin.photo-books.store'), $data)
+    $this->actingAsAdmin()->post(route('admin.photo-books.store'), $data)
         ->assertRedirectToRoute('admin.photo-books.index');
 
     $book = PhotoBook::query()->sole();

@@ -1,10 +1,9 @@
 <?php
 
 use App\Models\BlogPost;
-use App\Models\User;
 
 it('confirms deletion from the index and leaves other posts intact', function () {
-    $this->actingAs(User::factory()->create());
+    $this->actingAsAdmin();
     $post = BlogPost::factory()->create(['title' => 'Winter morning']);
     $other = BlogPost::factory()->create(['title' => 'Spring sunrise']);
 
@@ -23,7 +22,7 @@ it('confirms deletion from the index and leaves other posts intact', function ()
 });
 
 it('soft deletes from edit without saving pending changes and returns to the index', function () {
-    $this->actingAs(User::factory()->create());
+    $this->actingAsAdmin();
     $post = BlogPost::factory()->create(['title' => 'Morning mist']);
 
     visit(route('admin.blog-posts.edit', $post, false))

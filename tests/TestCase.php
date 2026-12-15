@@ -2,11 +2,19 @@
 
 namespace Tests;
 
+use App\Models\User;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Laravel\Fortify\Features;
 
 abstract class TestCase extends BaseTestCase
 {
+    protected function actingAsAdmin(): static
+    {
+        $user = User::factory()->withTwoFactor()->create();
+
+        return $this->actingAs($user)->withSession(['auth.two_factor_user' => $user->getKey()]);
+    }
+
     protected function skipUnlessFortifyHas(string $feature, ?string $message = null): void
     {
         if (! Features::enabled($feature)) {

@@ -12,7 +12,7 @@ A photography portfolio and content management application by [Simon Bennett](ht
 The project is **under active development**. It also provides a public record of engineering decisions, from [protecting a photograph during replacement](#replacing-a-photograph-without-losing-the-original) to [handling concurrent menu edits](#reordering-a-menu-while-other-people-edit-it). Each example links to the implementation and its tests.
 
 > [!IMPORTANT]
-> Registration is open and **every authenticated account has administration access**. Use a trusted local environment for evaluation. Review [access and media visibility](#security-and-data-integrity) before making an instance publicly accessible.
+> **Every account has administration access after two-factor verification.** Review existing accounts before upgrading, especially on installations that previously allowed public registration. See [access and media visibility](#security-and-data-integrity).
 
 ## Contents
 
@@ -49,7 +49,7 @@ The versions below identify the main release lines. See [composer.json](composer
 | [Photo books](resources/js/components/photo-book-form.tsx) | Create and edit collections, search the library by title, retain selections across pages, choose a cover and publish or unpublish. Renaming a book preserves its public URL. |
 | [Blog posts](resources/js/components/blog-post-form.tsx) | Write a summary and Markdown body, insert library photos, customise the slug and save a draft, publish or schedule. Edit, return to draft or soft-delete a post. The [editor](resources/js/components/blog-post-editor.tsx) falls back to source text for unsupported Markdown. |
 | [Navigation](resources/js/pages/admin/navigation/index.tsx) | Manage header and footer entries, edit links, toggle visibility and reorder siblings by keyboard or drag and drop. Deleting a parent removes its children. Only the header menu is currently rendered publicly. |
-| [Accounts](resources/js/pages/settings) | Register, sign in and request password resets. Settings include profile editing, account deletion, appearance, password changes, two-factor authentication and passkey controls. See [known limitations](#project-status) for routing issues. |
+| [Accounts](resources/js/pages/settings) | Sign in with a password and authenticator app, recover access with a single-use code and request password resets. Administrators can add users, edit their own profile, change their password, manage recovery codes and update appearance settings. |
 
 ## Screenshots
 
@@ -63,7 +63,7 @@ Screenshots are pending. To explore the interface locally, follow the [first vis
 
 ## Application architecture
 
-Laravel owns routing and persistence. Inertia lets controllers choose a React page and supply its data in the same request. The [application entry point](resources/js/app.tsx) selects the admin layout for page names starting with `admin/` and the site layout by default.
+Laravel owns routing and persistence. Inertia lets controllers choose a React page and supply its data in the same request. The [application entry point](resources/js/app.tsx) applies the admin layout to `admin/` and `settings/`, the authentication layout to `auth/` and the site layout to public pages.
 
 A photo-book edit illustrates how the parts fit together.
 
@@ -140,8 +140,8 @@ The [public controller](app/Http/Controllers/BlogPostController.php) independent
 
 ## Security and data integrity
 
-- **Access control.** Laravel’s web middleware provides session handling and CSRF protection. The [admin route group](bootstrap/app.php) requires authentication. [AdminMiddleware](app/Http/Middleware/AdminMiddleware.php) shares navigation data. It does not check roles. The [image channel](routes/channels.php) also accepts any signed-in user.
-- **Accounts.** [Fortify configuration](config/fortify.php) enables registration, password resets, two-factor authentication and passkeys. The [provider](app/Providers/FortifyServiceProvider.php) defines rate limits. The [user model](app/Models/User.php) hashes passwords and hides credentials. [UserResource](app/Http/Resources/UserResource.php) explicitly selects fields shared with React.
+- **Access control.** The [admin route group](bootstrap/app.php) requires authentication and [two-factor verification](app/Http/Middleware/RequireTwoFactorAuthentication.php) on every request. The [image channel](routes/channels.php) checks the same session through the `access-admin` gate. All accounts have the same privileges.
+- **Accounts.** [Fortify](config/fortify.php) handles password login, password resets and two-factor challenges. Public registration and passkey login are disabled. The [provider](app/Providers/FortifyServiceProvider.php) records verification for the current user in the session after authenticator setup or a successful challenge.
 - **Uploads.** [SaveImageRequest](app/Http/Requests/Admin/Images/SaveImageRequest.php) validates the file, size, title and generated slug. The upload action checks readable JPEG dimensions, generates a ULID filename and extracts selected camera, lens, exposure and date fields. Missing EXIF is tolerated. [EXIF tests](tests/Feature/ImageExifTest.php) check which fields are stored.
 - **Media visibility.** Uploads use the public disk, including original JPEGs. Selecting EXIF fields for the database does not remove metadata from the original. Unpublishing a book restricts the page, and soft-deleting a photo retains its media. Neither operation provides private file access.
 - **Writes.** Models declare fillable attributes. Requests and actions select accepted fields, and database uniqueness constraints back up slug validation. The [book membership table](database/migrations/2026_11_23_000001_create_image_photo_book_table.php) uses foreign keys and a composite primary key to prevent duplicate pairs. The [cover reference](database/migrations/2026_11_23_000000_create_photo_books_table.php) becomes null on physical deletion. Row-lock behaviour depends on the database engine.
@@ -243,7 +243,7 @@ For compiled assets without hot reloading, use `npm run build` in place of the V
 
 ### First visit
 
-1. Create a local account at `/register` or sign in at `/login`. If redirected to `/dashboard`, open `/admin` directly. Seeding is unnecessary.
+1. On an empty installation run `php artisan app:create-first-admin`. Open `/admin`, sign in, set up an authenticator app and save the recovery codes. Use **Add user** at `/admin/users/create` for subsequent accounts. Run `php artisan app:build-admin-menu` after upgrading to refresh the cached menu.
 2. Upload a JPEG at `/admin/photos/upload`. Watch `/admin/photos` for completion. If it remains staged, check the queue listener.
 3. Create a book at `/admin/photo-books/create`, select the photo, choose a cover and publish. Open `/photo-books` as a guest.
 4. Create an article at `/admin/blog-posts/create`. Compare a draft with a post whose publication time has passed at `/blog`.
@@ -307,7 +307,6 @@ The photo library, public books, blog and menu editor are implemented. The [admi
 
 Known limitations include the access model described above and the following integration gaps.
 
-- [Fortify](config/fortify.php) defaults to `/dashboard`, while the admin landing page is `/admin`. The registered [settings routes](routes/settings.php) also sit under `/admin`. The settings redirect targets `/settings/profile`, and the [profile update](app/Http/Controllers/Settings/ProfileController.php) and passkey discovery endpoint reference route names without the `admin.` prefix. These redirects and discovery links can fail.
 - Email verification is enabled in configuration, but [User](app/Models/User.php) does not implement `MustVerifyEmail`. A verified address is not an administration requirement.
 - Publication is controlled at book level. The [public gallery](app/Http/Controllers/PhotoBookController.php) does not filter attached photos by the individual image’s `published` field.
 

@@ -2,6 +2,8 @@
 
 use App\Http\Controllers\BlogPostController;
 use App\Http\Controllers\PhotoBookController;
+use App\Http\Controllers\Settings\SecurityController;
+use App\Http\Middleware\RequireTwoFactorAuthentication;
 use Illuminate\Support\Facades\Route;
 
 Route::inertia('/', 'home')->name('home');
@@ -17,3 +19,7 @@ Route::get('/photo-books', [PhotoBookController::class, 'index'])
 
 Route::get('/photo-book/{photoBook:slug}', [PhotoBookController::class, 'show'])
     ->name('photo-books.show');
+
+Route::get('/two-factor-setup', [SecurityController::class, 'setup'])
+    ->middleware(['auth', RequireTwoFactorAuthentication::class, 'password.confirm'])
+    ->name('two-factor.setup');

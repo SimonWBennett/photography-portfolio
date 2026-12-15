@@ -4,7 +4,6 @@ use App\Actions\Images\ImageUploadAction;
 use App\Enums\ImageStatus;
 use App\Events\ImageStatusUpdated;
 use App\Models\Image;
-use App\Models\User;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Queue\Events\JobQueueing;
 use Illuminate\Support\Facades\DB;
@@ -23,7 +22,7 @@ beforeEach(function () {
 });
 
 it('loads the upload screen without an existing image', function () {
-    $this->actingAs(User::factory()->create())
+    $this->actingAsAdmin()
         ->get(route('admin.photos.upload'))
         ->assertInertia(fn (Assert $page) => $page
             ->component('admin/photos/upload')
@@ -34,7 +33,7 @@ it('opens the last index page only when requested', function () {
     foreach (range(1, 6) as $id) {
         Image::create(['title' => "Photo $id", 'filename' => "$id.jpg"]);
     }
-    $this->actingAs(User::factory()->create())
+    $this->actingAsAdmin()
         ->get(route('admin.photos.index', ['page' => 'last']))
         ->assertInertia(fn (Assert $page) => $page
             ->component('admin/photos/index')
@@ -59,7 +58,7 @@ it('loads the edit screen with existing image data', function () {
         'responsive_images' => [],
     ]);
 
-    $this->actingAs(User::factory()->create())
+    $this->actingAsAdmin()
         ->get(route('admin.photos.edit', $this->image))
         ->assertInertia(fn (Assert $page) => $page
             ->component('admin/photos/edit')
@@ -72,7 +71,7 @@ it('loads the edit screen with existing image data', function () {
 });
 
 it('soft deletes an image and excludes it from the index', function () {
-    $this->actingAs(User::factory()->create())
+    $this->actingAsAdmin()
         ->delete(route('admin.photos.delete', $this->image))
         ->assertRedirect(route('admin.photos.index'));
 
@@ -87,7 +86,7 @@ it('soft deletes an image and excludes it from the index', function () {
 });
 
 it('returns not found for unknown slugs and legacy numeric IDs', function () {
-    $this->actingAs(User::factory()->create());
+    $this->actingAsAdmin();
 
     $this->get(route('admin.photos.edit', 'unknown-photo'))->assertNotFound();
     $this->get(route('admin.photos.edit', $this->image->id))->assertNotFound();
@@ -132,7 +131,7 @@ it('saves metadata without requiring or replacing the photo', function () {
     $this->image->update(['status' => ImageStatus::COMPLETE]);
 
     $oldEditUrl = route('admin.photos.edit', $this->image);
-    $this->actingAs(User::factory()->create())
+    $this->actingAsAdmin()
         ->put(route('admin.photos.update', $this->image), [
             'title' => 'Updated sunset',
             'alt_text' => '',
@@ -162,7 +161,7 @@ it('replaces the photo on the existing record using a spoofed put request', func
         ->toMediaCollection('images', 'public');
     $this->image->update(['status' => ImageStatus::COMPLETE]);
 
-    $this->actingAs(User::factory()->create())
+    $this->actingAsAdmin()
         ->post(route('admin.photos.update', $this->image), [
             '_method' => 'put',
             'image' => UploadedFile::fake()->image('replacement.jpeg'),
@@ -187,7 +186,7 @@ it('replaces the photo on the existing record using a spoofed put request', func
 });
 
 it('rejects invalid edits without changing the image', function (array $values, string $field) {
-    $this->actingAs(User::factory()->create())
+    $this->actingAsAdmin()
         ->put(route('admin.photos.update', $this->image), $values)
         ->assertSessionHasErrors($field);
 
@@ -205,7 +204,7 @@ it('uses the photobook slug rules on uploads and edits', function () {
     Storage::fake('public');
     Queue::fake();
 
-    $this->actingAs(User::factory()->create())
+    $this->actingAsAdmin()
         ->post(route('admin.photos.store'), [
             'title' => 'Coast & Hills @ Dawn',
             'slug' => 'client-supplied',
@@ -241,7 +240,7 @@ it('requires authentication and an existing active image to save edits', functio
         ->assertRedirect(route('login'));
     expect($this->image->fresh()->title)->toBe('Sunset');
 
-    $this->actingAs(User::factory()->create())
+    $this->actingAsAdmin()
         ->put(route('admin.photos.update', 99999), ['title' => 'Changed'])
         ->assertNotFound();
 
@@ -258,7 +257,7 @@ it('soft deletes only the selected images and keeps their media', function () {
     $selected = Image::create(['filename' => 'selected.jpg', 'title' => 'Selected']);
     $unselected = Image::create(['filename' => 'unselected.jpg', 'title' => 'Unselected']);
 
-    $this->actingAs(User::factory()->create())
+    $this->actingAsAdmin()
         ->delete(route('admin.photos.deleteSelected'), [
             'slugs' => [$this->image->slug, $selected->slug],
         ])->assertRedirect(route('admin.photos.index'));
@@ -278,7 +277,7 @@ it('soft deletes only the selected images and keeps their media', function () {
 });
 
 it('rejects invalid bulk deletion before deleting any images', function (array $slugs) {
-    $this->actingAs(User::factory()->create())
+    $this->actingAsAdmin()
         ->delete(route('admin.photos.deleteSelected'), [
             'slugs' => [...$slugs, ...($slugs === [] ? [] : [$this->image->slug])],
         ])->assertSessionHasErrors();
@@ -302,7 +301,7 @@ it('accepts JPEG uploads', function (string $filename) {
     Storage::fake('public');
     Queue::fake();
 
-    $this->actingAs(User::factory()->create())
+    $this->actingAsAdmin()
         ->post(route('admin.photos.store'), [
             'title' => 'JPEG upload',
             'image' => UploadedFile::fake()->image($filename),
@@ -335,7 +334,7 @@ it('accepts JPEG uploads and replacements up to 25 MB', function () {
         return $file;
     };
 
-    $this->actingAs(User::factory()->create())
+    $this->actingAsAdmin()
         ->post(route('admin.photos.store'), [
             'title' => 'Large upload',
             'image' => $largeImage('large.jpg'),
@@ -349,7 +348,7 @@ it('accepts JPEG uploads and replacements up to 25 MB', function () {
 });
 
 it('rejects JPEG uploads larger than 25 MB', function () {
-    $this->actingAs(User::factory()->create())
+    $this->actingAsAdmin()
         ->post(route('admin.photos.store'), [
             'title' => 'Oversized upload',
             'image' => UploadedFile::fake()->image('large.jpg')->size(25601),
@@ -365,7 +364,7 @@ it('rejects PNG uploads even when renamed as JPEG', function (bool $rename) {
         $file = new UploadedFile($png->getPathname(), 'photo.jpg', 'image/jpeg', null, true);
     }
 
-    $this->actingAs(User::factory()->create())
+    $this->actingAsAdmin()
         ->post(route('admin.photos.store'), [
             'title' => 'PNG upload',
             'image' => $file,
@@ -381,7 +380,7 @@ it('accepts JPEG uploads and replacements declared as image/jpg', function () {
     $jpeg = UploadedFile::fake()->image('photo.jpg');
     $file = new UploadedFile($jpeg->getPathname(), 'photo.jpg', 'image/jpg', null, true);
 
-    $this->actingAs(User::factory()->create())
+    $this->actingAsAdmin()
         ->post(route('admin.photos.store'), [
             'title' => 'JPG upload',
             'image' => $file,

@@ -13,6 +13,13 @@ use Inertia\Response;
 
 class SecurityController extends Controller
 {
+    public function setup(TwoFactorAuthenticationRequest $request): Response
+    {
+        return Inertia::render('auth/two-factor-setup', [
+            'twoFactorEnabled' => $request->user()->hasEnabledTwoFactorAuthentication(),
+        ]);
+    }
+
     /**
      * Show the user's security settings page.
      */

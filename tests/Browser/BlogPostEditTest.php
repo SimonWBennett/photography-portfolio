@@ -1,10 +1,9 @@
 <?php
 
 use App\Models\BlogPost;
-use App\Models\User;
 
 it('opens a draft from the index and schedules it using the original slug for the update', function () {
-    $this->actingAs(User::factory()->create());
+    $this->actingAsAdmin();
     $post = BlogPost::factory()->create([
         'title' => 'Winter shore',
         'summary' => 'Before dawn',
@@ -43,7 +42,7 @@ it('opens a draft from the index and schedules it using the original slug for th
 });
 
 it('keeps the exact Markdown and publication time on a title edit and can return the post to drafts', function () {
-    $this->actingAs(User::factory()->create());
+    $this->actingAsAdmin();
     $post = BlogPost::factory()->create([
         'body' => "## Winter\n\n- Hills\n- Valleys\n",
         'published_at' => '2035-06-15 10:30:45',
@@ -74,7 +73,7 @@ it('keeps the exact Markdown and publication time on a title edit and can return
 });
 
 it('retains unsupported Markdown in a plain text field', function () {
-    $this->actingAs(User::factory()->create());
+    $this->actingAsAdmin();
     $post = BlogPost::factory()->create(['body' => "~~~text\nCoast\n~~~"]);
 
     visit(route('admin.blog-posts.edit', $post, false))

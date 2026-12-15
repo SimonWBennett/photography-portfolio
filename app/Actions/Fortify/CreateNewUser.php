@@ -24,10 +24,16 @@ class CreateNewUser implements CreatesNewUsers
             'password' => $this->passwordRules(),
         ])->validate();
 
-        return User::create([
+        return $this->createValidated([
             'name' => $input['name'],
             'email' => $input['email'],
             'password' => $input['password'],
         ]);
+    }
+
+    /** @param array{name: string, email: string, password: string} $input */
+    public function createValidated(array $input): User
+    {
+        return User::create($input);
     }
 }

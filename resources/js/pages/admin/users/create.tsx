@@ -1,25 +1,30 @@
 import { Form, Head } from '@inertiajs/react';
 import InputError from '@/components/input-error';
 import PasswordInput from '@/components/password-input';
-import TextLink from '@/components/text-link';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
-import { login } from '@/routes';
-import { store } from '@/routes/register';
+import { store } from '@/routes/admin/users';
 
 type Props = {
     passwordRules: string;
 };
 
-export default function Register({ passwordRules }: Props) {
+export default function CreateUser({ passwordRules }: Props) {
     return (
-        <>
-            <Head title="Register" />
+        <div className="max-w-lg space-y-6 p-6">
+            <Head title="Add user" />
+            <div className="space-y-2">
+                <h1 className="text-2xl font-semibold">Add user</h1>
+                <p className="text-sm text-muted-foreground">
+                    This account will have full admin access after setting up
+                    two-factor authentication at first login.
+                </p>
+            </div>
             <Form
                 {...store.form()}
-                resetOnSuccess={['password', 'password_confirmation']}
+                resetOnSuccess
                 disableWhileProcessing
                 className="flex flex-col gap-6"
             >
@@ -94,27 +99,15 @@ export default function Register({ passwordRules }: Props) {
                                 type="submit"
                                 className="mt-2 w-full"
                                 tabIndex={5}
-                                data-test="register-user-button"
+                                data-test="add-user-button"
                             >
                                 {processing && <Spinner />}
-                                Create account
+                                Add user
                             </Button>
-                        </div>
-
-                        <div className="text-center text-sm text-muted-foreground">
-                            Already have an account?{' '}
-                            <TextLink href={login()} tabIndex={6}>
-                                Log in
-                            </TextLink>
                         </div>
                     </>
                 )}
             </Form>
-        </>
+        </div>
     );
 }
-
-Register.layout = {
-    title: 'Create an account',
-    description: 'Enter your details below to create your account',
-};

@@ -1,7 +1,6 @@
 <?php
 
 use App\Models\MenuItem;
-use App\Models\User;
 use Inertia\Testing\AssertableInertia as Assert;
 
 it('requires authentication on all navigation endpoints', function (string $method, string $name, array $parameters) {
@@ -19,7 +18,7 @@ it('requires authentication on all navigation endpoints', function (string $meth
 describe('authenticated navigation management', function () {
     beforeEach(function () {
         $this->withoutVite();
-        $this->actingAs(User::factory()->create());
+        $this->actingAsAdmin();
     });
 
     it('renders all available locations with no menus on an empty installation', function () {
