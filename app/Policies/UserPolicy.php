@@ -23,6 +23,11 @@ class UserPolicy
         && ! $user->permissions->exceeds($actor->permissions);
     }
 
+    public function revokeSessions(User $actor, User $user): bool
+    {
+        return $this->changeSuspension($actor, $user);
+    }
+
     public function delete(User $actor, User $user): bool
     {
         return $actor->is($user) && ! $actor->can('permissions.manage');

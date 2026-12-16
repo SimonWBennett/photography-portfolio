@@ -14,7 +14,7 @@ class AuthorizationServiceProvider extends ServiceProvider
         Gate::before(static fn (User $user): ?bool => $user->suspended ? false : null);
 
         Gate::define('access-admin', fn (User $user): bool => $user->hasAnyAdminAccess());
-        Gate::define('verified-session', fn (User $user): bool => $user->hasEnabledTwoFactorAuthentication() && session('auth.two_factor_user') === $user->getKey());
+        Gate::define('verified-session', fn (User $user): bool => $user->hasVerifiedEmail() && $user->hasEnabledTwoFactorAuthentication() && session('auth.two_factor_user') === $user->getKey());
         foreach (PermissionArea::active() as $name => $area) {
             Gate::define($name.'.read', fn (User $user): bool => $user->hasReadAccess($area));
             Gate::define($name.'.manage', fn (User $user): bool => $user->hasFullAccess($area));

@@ -21,5 +21,5 @@ Route::get('/photo-book/{photoBook:slug}', [PhotoBookController::class, 'show'])
     ->name('photo-books.show');
 
 Route::get('/two-factor-setup', [SecurityController::class, 'setup'])
-    ->middleware(['auth', RequireTwoFactorAuthentication::class, 'password.confirm'])
+    ->middleware(['auth', 'verified', RequireTwoFactorAuthentication::class, 'password.confirm'])
     ->name('two-factor.setup');

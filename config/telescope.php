@@ -113,6 +113,16 @@ return [
     ],
 
     'ignore_paths' => [
+        'login',
+        'logout',
+        'forgot-password',
+        'reset-password*',
+        'email/*',
+        'two-factor*',
+        'user/*',
+        'admin/settings*',
+        'admin/users*',
+        'broadcasting/auth',
         'livewire*',
         'nova-api*',
         'pulse*',
@@ -121,7 +131,10 @@ return [
     ],
 
     'ignore_commands' => [
-        //
+        'app:create-first-admin',
+        'app:recover-two-factor',
+        'app:reactivate-user',
+        'app:provision-admin',
     ],
 
     /*

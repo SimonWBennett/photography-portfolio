@@ -4,8 +4,10 @@ namespace App\Http\Requests\Settings;
 
 use App\Concerns\PasswordValidationRules;
 use Illuminate\Contracts\Validation\ValidationRule;
+use Illuminate\Foundation\Http\Attributes\FailOnUnknownFields;
 use Illuminate\Foundation\Http\FormRequest;
 
+#[FailOnUnknownFields]
 class PasswordUpdateRequest extends FormRequest
 {
     use PasswordValidationRules;
@@ -20,6 +22,7 @@ class PasswordUpdateRequest extends FormRequest
         return [
             'current_password' => $this->currentPasswordRules(),
             'password' => $this->passwordRules(),
+            'password_confirmation' => ['required', 'string'],
         ];
     }
 }

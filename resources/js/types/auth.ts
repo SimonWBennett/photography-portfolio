@@ -10,6 +10,7 @@ export type User = {
 export type AdminUser = User & {
     suspended: boolean;
     canChangeSuspension: boolean;
+    canRevokeSessions: boolean;
 };
 
 export type PermissionArea =

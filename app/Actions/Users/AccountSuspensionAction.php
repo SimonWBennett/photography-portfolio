@@ -8,14 +8,12 @@ use Illuminate\Support\Facades\Gate;
 
 final class AccountSuspensionAction
 {
-    public function __construct(private RecordPermissionsAction $record) {}
+    public function __construct(private RecordPermissionsAction $record, private LockAccountAction $lock, private RecordAuthenticationAction $audit) {}
 
     public function handle(User $actor, User $user, bool $suspended): void
     {
         DB::transaction(function () use ($actor, $user, $suspended): void {
-            $accounts = User::query()->whereKey([$actor->id, $user->id])->orderBy('id')->lockForUpdate()->get();
-            $current = $accounts->findOrFail($actor->id);
-            $target = $accounts->findOrFail($user->id);
+            [$current, $target] = $this->lock->handle($actor, $user);
             Gate::forUser($current)->authorize('changeSuspension', $target);
             $this->change($target, $suspended, $current);
         }, 3);
@@ -37,9 +35,9 @@ final class AccountSuspensionAction
         }, 3);
     }
 
-    public function completeLogin(User $user): bool
+    public function completeLogin(User $user, bool $challenged = false): bool
     {
-        return DB::transaction(function () use ($user): bool {
+        return DB::transaction(function () use ($user, $challenged): bool {
             $target = User::query()->lockForUpdate()->find($user->id);
             if (! $target || $target->suspended || $target->session_version !== $user->session_version) {
                 return false;
@@ -48,6 +46,11 @@ final class AccountSuspensionAction
                 $target->failed_login_attempts = 0;
                 $target->saveOrFail();
             }
+
+            if ($challenged) {
+                $this->audit->handle('two-factor-challenge', $target, $target);
+            }
+            $this->audit->handle('login', $target, $target);
 
             return true;
         }, 3);

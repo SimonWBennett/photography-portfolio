@@ -1,5 +1,6 @@
 import { Form, Head, Link } from '@inertiajs/react';
 import InputError from '@/components/input-error';
+import RevokeSessionsButton from '@/components/revoke-sessions-button';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -24,7 +25,13 @@ export default function Account({
                 All users
             </Link>
             <h1 className="text-2xl font-semibold">{account.name}</h1>
-            <p>{account.email}</p>
+            <p>
+                {account.email} (
+                {account.email_verified_at ? 'verified' : 'unverified'})
+            </p>
+            {manage && account.canRevokeSessions && (
+                <RevokeSessionsButton account={account} />
+            )}
             <section
                 className="space-y-3 rounded-md border p-4"
                 aria-labelledby="status"

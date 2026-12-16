@@ -214,6 +214,12 @@ Route::get('users/{user}', [UserController::class, 'show'])->can('users.read')
 Route::patch('users/{user}', [UserController::class, 'update'])->can('users.manage')
     ->name('users.update');
 
+Route::delete('users/{user}/sessions', [UserController::class, 'revokeSessions'])
+    ->can('users.manage')
+    ->can('revokeSessions', 'user')
+    ->middleware(['password.confirm:password.confirm,300', 'throttle:6,1'])
+    ->name('users.sessions.destroy');
+
 Route::patch('users/{user}/suspend', [UserController::class, 'suspend'])
     ->can('users.manage')
     ->can('changeSuspension', 'user')

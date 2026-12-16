@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Users\RevokeSessionsAction;
 use App\Actions\Users\UpdatePermissionsAction;
 use App\Data\PermissionBitmap;
 use App\Enums\ImageStatus;
@@ -198,4 +199,17 @@ it('blocks stale image subscriptions and signs the new generation for remaining 
     $this->actingAs($manager)->withSession(['auth.two_factor_user' => $manager->id])->postJson('/broadcasting/auth', $subscribe)->assertForbidden();
     $this->pusher->shouldReceive('authorizeChannel')->once()->with($next, '123.456')->andReturn('{"auth":"signature"}');
     $this->postJson('/broadcasting/auth', [...$subscribe, 'channel_name' => $next])->assertOk();
+});
+
+it('denies unverified and revoked image subscriptions even with a valid factor marker', function () {
+    $unverified = User::factory()->administrator()->unverified()->withTwoFactor()->create();
+    $subscribe = ['socket_id' => '123.456', 'channel_name' => 'private-admin.images'];
+    $this->pusher->shouldNotReceive('authorizeChannel');
+    $this->actingAs($unverified)->withSession(['auth.two_factor_user' => $unverified->id])->postJson('/broadcasting/auth', $subscribe)->assertForbidden();
+    $user = User::factory()->administrator()->withTwoFactor()->create();
+    app(RevokeSessionsAction::class)->handle($user);
+    $this->actingAs($user->fresh())->withSession(['auth.two_factor_user' => $user->id, 'auth.session_version' => 0])
+        ->postJson('/broadcasting/auth', $subscribe)->assertForbidden();
+    $next = (new ImageStatusUpdated('lake', ImageStatus::COMPLETE))->broadcastOn()[0]->name;
+    expect($next)->not->toBe($subscribe['channel_name']);
 });

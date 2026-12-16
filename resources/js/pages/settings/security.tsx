@@ -1,4 +1,4 @@
-import { Form, Head } from '@inertiajs/react';
+import { Form, Head, usePage } from '@inertiajs/react';
 import { useRef } from 'react';
 import SecurityController from '@/actions/App/Http/Controllers/Settings/SecurityController';
 import Heading from '@/components/heading';
@@ -6,6 +6,7 @@ import InputError from '@/components/input-error';
 import type { Props as ManageTwoFactorProps } from '@/components/manage-two-factor';
 import ManageTwoFactor from '@/components/manage-two-factor';
 import PasswordInput from '@/components/password-input';
+import RevokeSessionsButton from '@/components/revoke-sessions-button';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { edit } from '@/routes/admin/security';
@@ -15,6 +16,7 @@ type Props = {
 } & ManageTwoFactorProps;
 
 export default function Security(props: Props) {
+    const { user } = usePage().props.auth;
     const passwordInput = useRef<HTMLInputElement>(null);
     const currentPasswordInput = useRef<HTMLInputElement>(null);
 
@@ -24,11 +26,24 @@ export default function Security(props: Props) {
 
             <h1 className="sr-only">Security settings</h1>
 
+            <section className="space-y-3">
+                <Heading
+                    variant="small"
+                    title="Account access"
+                    description={
+                        user?.email_verified_at
+                            ? 'Email verified'
+                            : 'Email verification pending'
+                    }
+                />
+                <p className="text-sm text-muted-foreground">{user?.email}</p>
+                <RevokeSessionsButton />
+            </section>
             <div className="space-y-6">
                 <Heading
                     variant="small"
                     title="Update password"
-                    description="Ensure your account is using a long, random password to stay secure"
+                    description="Use a long, unique password. Saving signs you out on all devices."
                 />
 
                 <Form

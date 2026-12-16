@@ -67,7 +67,7 @@ it('shows readers their posts without mutation controls', function () {
     $user = User::factory()->withTwoFactor()->create(['permissions' => '04']);
     $this->actingAs($user)->withSession(['auth.two_factor_user' => $user->id]);
     $this->artisan('app:build-admin-menu')->assertSuccessful();
-    $post = BlogPost::factory()->create(['title' => 'Lake at dawn']);
+    $post = BlogPost::factory()->create(['title' => 'Lake at dawn', 'summary' => 'A quiet morning.']);
     visit('/admin/blog-posts')->assertSee($post->title)->assertDontSee('Edit')->assertDontSee('Delete')
         ->assertDontSee('Create Blog Post')->assertDontSee('Navigation')->click('View')->assertSee('Markdown')->assertNoJavaScriptErrors();
 });
@@ -81,4 +81,28 @@ it('suspends and reactivates a member from the account screen', function () {
         ->assertNoJavaScriptErrors();
     expect($user->fresh()->suspended)->toBeFalse();
     $this->assertDatabaseCount('permission_audits', 2);
+});
+
+it('lets a manager confirm session revocation', function () {
+    $user = User::factory()->create();
+    $this->actingAsAdmin()->withSession(['auth.password_confirmed_at' => time()]);
+    visit(route('admin.users.show', $user, absolute: false))->click('Revoke all sessions')
+        ->click('Cancel')->click('Revoke all sessions')->click('Confirm revocation')
+        ->assertSee('All sessions revoked.')->assertNoJavaScriptErrors();
+    expect($user->fresh()->session_version)->toBe(1);
+});
+
+it('shows no account actions to a read-only manager', function () {
+    $user = User::factory()->create();
+    $reader = User::factory()->withTwoFactor()->create(['permissions' => '01']);
+    $this->actingAs($reader)->withSession(['auth.two_factor_user' => $reader->id]);
+    visit(route('admin.users.show', $user, absolute: false))->assertSee($user->name)
+        ->assertDontSee('Revoke all sessions')->assertDontSee('Suspend account')->assertDontSee('Save name')->assertNoJavaScriptErrors();
+});
+
+it('ends the current session from security settings', function () {
+    $user = User::factory()->withTwoFactor()->create();
+    $this->actingAs($user)->withSession(['auth.two_factor_user' => $user->id, 'auth.password_confirmed_at' => time()]);
+    visit('/admin/settings/security')->assertSee('Email verified')->click('Revoke all sessions')->click('Confirm revocation')->assertSee('All sessions revoked. Sign in again.')->assertNoJavaScriptErrors();
+    expect($user->fresh()->session_version)->toBe(1);
 });

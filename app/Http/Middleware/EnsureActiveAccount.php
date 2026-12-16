@@ -20,6 +20,7 @@ class EnsureActiveAccount
             Auth::logout();
             $session->invalidate();
             $session->regenerateToken();
+            $session->flash('status', __('Your session has ended. Please sign in again.'));
         }
 
         if ($request->routeIs('two-factor.login', 'two-factor.login.store') && $session->has('login.id')) {

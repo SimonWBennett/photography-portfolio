@@ -9,11 +9,13 @@ use Illuminate\Support\Facades\Gate;
 
 class UpdateUserAction
 {
+    public function __construct(private LockAccountAction $lock) {}
+
     public function handle(User $actor, User $user, UserUpdateData $data): void
     {
         DB::transaction(function () use ($actor, $user, $data): void {
-            $target = User::query()->lockForUpdate()->findOrFail($user->id);
-            Gate::forUser($actor)->authorize('update', $target);
+            [$current, $target] = $this->lock->handle($actor, $user);
+            Gate::forUser($current)->authorize('update', $target);
             $target->update(['name' => $data->name]);
         }, 3);
     }

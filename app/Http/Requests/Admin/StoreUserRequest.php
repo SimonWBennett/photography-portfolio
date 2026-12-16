@@ -5,9 +5,11 @@ namespace App\Http\Requests\Admin;
 use App\Concerns\PasswordValidationRules;
 use App\Concerns\ProfileValidationRules;
 use App\Data\NewUserData;
+use Illuminate\Foundation\Http\Attributes\FailOnUnknownFields;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Str;
 
+#[FailOnUnknownFields]
 class StoreUserRequest extends FormRequest
 {
     use PasswordValidationRules, ProfileValidationRules;
@@ -31,8 +33,10 @@ class StoreUserRequest extends FormRequest
     {
         return [
             ...$this->profileRules(),
+            'two_factor_confirmed_at' => ['exclude'],
             'permissions' => ['missing'],
             'password' => $this->passwordRules(),
+            'password_confirmation' => ['required', 'string'],
         ];
     }
 }

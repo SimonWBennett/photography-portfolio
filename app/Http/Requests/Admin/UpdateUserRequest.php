@@ -4,8 +4,10 @@ namespace App\Http\Requests\Admin;
 
 use App\Concerns\ProfileValidationRules;
 use App\Data\UserUpdateData;
+use Illuminate\Foundation\Http\Attributes\FailOnUnknownFields;
 use Illuminate\Foundation\Http\FormRequest;
 
+#[FailOnUnknownFields]
 class UpdateUserRequest extends FormRequest
 {
     use ProfileValidationRules;

@@ -41,7 +41,7 @@ class CreateFirstAdmin extends Command
             return self::FAILURE;
         }
 
-        $this->info('Administrator created. Sign in to set up two-factor authentication.');
+        $this->info('Administrator created. Sign in, verify your email and set up two-factor authentication.');
 
         return self::SUCCESS;
     }
