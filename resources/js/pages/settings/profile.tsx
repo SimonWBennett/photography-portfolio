@@ -17,7 +17,7 @@ export default function Profile({
     mustVerifyEmail: boolean;
     status?: string;
 }) {
-    const { user } = usePage().props.auth;
+    const { user, abilities } = usePage().props.auth;
 
     return (
         <>
@@ -118,7 +118,7 @@ export default function Profile({
                 </Form>
             </div>
 
-            <DeleteUser />
+            {!abilities['permissions.manage'] && <DeleteUser />}
         </>
     );
 }

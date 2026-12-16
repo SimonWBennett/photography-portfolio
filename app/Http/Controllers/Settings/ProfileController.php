@@ -31,7 +31,13 @@ class ProfileController extends Controller
      */
     public function update(ProfileUpdateRequest $request, UpdateProfileAction $updateProfile): RedirectResponse
     {
-        $updateProfile->handle($request->profileUser(), $request->profileData());
+        $account = $updateProfile->handle($request->profileUser(), $request->profileData());
+        if (! $account->hasVerifiedEmail()) {
+            $request->session()->regenerate(true);
+            $request->session()->put('auth.session_version', $account->session_version);
+
+            return to_route('verification.notice')->with('status', 'verification-link-sent');
+        }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Profile updated.')]);
 

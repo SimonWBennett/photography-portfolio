@@ -30,7 +30,7 @@ class BlogPostController extends Controller
         return $request->expectsJson()
             ? new BlogPostResource(new BlogPost)
             : Inertia::render('admin/blog-posts/create', [
-                'images' => Inertia::optional(fn () => $getImages->paginate(selector: true, requireMedia: true)),
+                'images' => Inertia::optional(fn () => $request->user()->can('images.read') ? $getImages->paginate(selector: true, requireMedia: true) : null),
             ]);
     }
 
@@ -43,6 +43,15 @@ class BlogPostController extends Controller
             : to_route('admin.blog-posts.index');
     }
 
+    public function show(Request $request, BlogPost $blogPost): InertiaResponse|BlogPostResource
+    {
+        $resource = new BlogPostResource($blogPost);
+
+        return $request->expectsJson()
+            ? $resource
+            : Inertia::render('admin/blog-posts/show', ['blogPost' => $resource->resolve($request)]);
+    }
+
     public function edit(Request $request, BlogPost $blogPost, GetImagesAction $getImages): InertiaResponse|BlogPostResource
     {
         $resource = new BlogPostResource($blogPost);
@@ -51,7 +60,7 @@ class BlogPostController extends Controller
             ? $resource
             : Inertia::render('admin/blog-posts/edit', [
                 'blogPost' => $resource->toArray($request),
-                'images' => Inertia::optional(fn () => $getImages->paginate(selector: true, requireMedia: true)),
+                'images' => Inertia::optional(fn () => $request->user()->can('images.read') ? $getImages->paginate(selector: true, requireMedia: true) : null),
             ]);
     }
 

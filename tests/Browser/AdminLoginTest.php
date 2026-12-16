@@ -1,10 +1,11 @@
 <?php
 
+use App\Models\BlogPost;
 use App\Models\User;
 use PragmaRX\Google2FA\Google2FA;
 
 it('enrols an administrator and adds a user from the admin menu', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->administrator()->create();
     $this->artisan('app:build-admin-menu')->assertSuccessful();
 
     $page = visit('/admin')
@@ -40,7 +41,7 @@ it('enrols an administrator and adds a user from the admin menu', function () {
 it('returns to a protected page after completing the login challenge', function () {
     $authenticator = app(Google2FA::class);
     $secret = $authenticator->generateSecretKey();
-    $user = User::factory()->withTwoFactor()->create(['two_factor_secret' => encrypt($secret)]);
+    $user = User::factory()->administrator()->withTwoFactor()->create(['two_factor_secret' => encrypt($secret)]);
 
     visit('/admin/users/create')
         ->type('#email', $user->email)
@@ -51,4 +52,57 @@ it('returns to a protected page after completing the login challenge', function 
         ->click('Continue')
         ->assertVisible('[data-test="add-user-button"]')
         ->assertNoJavaScriptErrors();
+});
+
+it('saves named grants from the permission screen', function () {
+    $this->actingAsAdmin();
+    $member = User::factory()->create();
+    visit(route('admin.permissions.show', $member, absolute: false))
+        ->select('#images', 'read')->select('#blog-posts', 'full')
+        ->click('Save permissions')->assertSee('Permissions updated.')->assertNoJavaScriptErrors();
+    expect($member->fresh()->permissions->hex())->toBe('4C');
+});
+
+it('shows readers their posts without mutation controls', function () {
+    $user = User::factory()->withTwoFactor()->create(['permissions' => '04']);
+    $this->actingAs($user)->withSession(['auth.two_factor_user' => $user->id]);
+    $this->artisan('app:build-admin-menu')->assertSuccessful();
+    $post = BlogPost::factory()->create(['title' => 'Lake at dawn', 'summary' => 'A quiet morning.']);
+    visit('/admin/blog-posts')->assertSee($post->title)->assertDontSee('Edit')->assertDontSee('Delete')
+        ->assertDontSee('Create Blog Post')->assertDontSee('Navigation')->click('View')->assertSee('Markdown')->assertNoJavaScriptErrors();
+});
+
+it('suspends and reactivates a member from the account screen', function () {
+    $this->actingAsAdmin();
+    $user = User::factory()->create();
+    visit(route('admin.users.show', $user, absolute: false))
+        ->click('Suspend account')->assertSee('Account suspended.')->assertSee('Reactivate account')
+        ->click('Reactivate account')->assertSee('Account reactivated.')->assertSee('Suspend account')
+        ->assertNoJavaScriptErrors();
+    expect($user->fresh()->suspended)->toBeFalse();
+    $this->assertDatabaseCount('permission_audits', 2);
+});
+
+it('lets a manager confirm session revocation', function () {
+    $user = User::factory()->create();
+    $this->actingAsAdmin()->withSession(['auth.password_confirmed_at' => time()]);
+    visit(route('admin.users.show', $user, absolute: false))->click('Revoke all sessions')
+        ->click('Cancel')->click('Revoke all sessions')->click('Confirm revocation')
+        ->assertSee('All sessions revoked.')->assertNoJavaScriptErrors();
+    expect($user->fresh()->session_version)->toBe(1);
+});
+
+it('shows no account actions to a read-only manager', function () {
+    $user = User::factory()->create();
+    $reader = User::factory()->withTwoFactor()->create(['permissions' => '01']);
+    $this->actingAs($reader)->withSession(['auth.two_factor_user' => $reader->id]);
+    visit(route('admin.users.show', $user, absolute: false))->assertSee($user->name)
+        ->assertDontSee('Revoke all sessions')->assertDontSee('Suspend account')->assertDontSee('Save name')->assertNoJavaScriptErrors();
+});
+
+it('ends the current session from security settings', function () {
+    $user = User::factory()->withTwoFactor()->create();
+    $this->actingAs($user)->withSession(['auth.two_factor_user' => $user->id, 'auth.password_confirmed_at' => time()]);
+    visit('/admin/settings/security')->assertSee('Email verified')->click('Revoke all sessions')->click('Confirm revocation')->assertSee('All sessions revoked. Sign in again.')->assertNoJavaScriptErrors();
+    expect($user->fresh()->session_version)->toBe(1);
 });

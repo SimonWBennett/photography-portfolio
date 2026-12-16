@@ -12,7 +12,7 @@ A photography portfolio and content management application by [Simon Bennett](ht
 The project is **under active development**. It also provides a public record of engineering decisions, from [protecting a photograph during replacement](#replacing-a-photograph-without-losing-the-original) to [handling concurrent menu edits](#reordering-a-menu-while-other-people-edit-it). Each example links to the implementation and its tests.
 
 > [!IMPORTANT]
-> **Every account has administration access after two-factor verification.** Review existing accounts before upgrading, especially on installations that previously allowed public registration. See [access and media visibility](#security-and-data-integrity).
+> **Upgrading an existing installation requires INITIAL_ADMIN_ID.** Choose a trusted account before migrating. See [administrator provisioning](#administrator-provisioning).
 
 ## Contents
 
@@ -49,7 +49,7 @@ The versions below identify the main release lines. See [composer.json](composer
 | [Photo books](resources/js/components/photo-book-form.tsx) | Create and edit collections, search the library by title, retain selections across pages, choose a cover and publish or unpublish. Renaming a book preserves its public URL. |
 | [Blog posts](resources/js/components/blog-post-form.tsx) | Write a summary and Markdown body, insert library photos, customise the slug and save a draft, publish or schedule. Edit, return to draft or soft-delete a post. The [editor](resources/js/components/blog-post-editor.tsx) falls back to source text for unsupported Markdown. |
 | [Navigation](resources/js/pages/admin/navigation/index.tsx) | Manage header and footer entries, edit links, toggle visibility and reorder siblings by keyboard or drag and drop. Deleting a parent removes its children. Only the header menu is currently rendered publicly. |
-| [Accounts](resources/js/pages/settings) | Sign in with a password and authenticator app, recover access with a single-use code and request password resets. Administrators can add users, edit their own profile, change their password, manage recovery codes and update appearance settings. |
+| [Accounts](resources/js/pages/settings) | Sign in with a password and authenticator app, recover access with a single-use code and request password resets. Members can edit their own profile, password, recovery codes and appearance. Account and permission management have separate grants. |
 
 ## Screenshots
 
@@ -63,7 +63,7 @@ Screenshots are pending. To explore the interface locally, follow the [first vis
 
 ## Application architecture
 
-Laravel owns routing and persistence. Inertia lets controllers choose a React page and supply its data in the same request. The [application entry point](resources/js/app.tsx) applies the admin layout to `admin/` and `settings/`, the authentication layout to `auth/` and the site layout to public pages.
+Laravel owns routing and persistence. Inertia lets controllers choose a React page and supply its data in the same request. The [application entry point](resources/js/app.tsx) applies the admin layout to administration pages, the site and settings layouts to account pages, the authentication layout to `auth/` and the site layout to public pages.
 
 A photo-book edit illustrates how the parts fit together.
 
@@ -108,7 +108,7 @@ A queued conversion may outlive the file it was created for. The [custom convers
 
 The normal sequence is `staged → processing → complete`. Completion requires all four conversion flags on a freshly loaded media record. Missing conversions raise an exception and the terminal failure callback records `failed` for current media.
 
-[ImageStatusUpdated](app/Events/ImageStatusUpdated.php) immediately broadcasts the slug and status to the private `admin.images` channel. The [photo library](resources/js/pages/admin/photos/index.tsx) reloads only its `images` prop for visible slugs and refreshes on successful subscription to catch missed changes. [Real-time tests](tests/Feature/ImageRealtimeUpdatesTest.php) cover superseded jobs, incomplete conversions, queue failure, broadcast timing and channel access.
+[ImageStatusUpdated](app/Events/ImageStatusUpdated.php) immediately broadcasts the slug and status to the current private image channel. The [photo library](resources/js/pages/admin/photos/index.tsx) reloads only its `images` prop for visible slugs and refreshes on successful subscription to catch missed changes. [Real-time tests](tests/Feature/ImageRealtimeUpdatesTest.php) cover superseded jobs, incomplete conversions, queue failure, broadcast timing and channel access.
 
 ### Serving the right image for each view
 
@@ -140,12 +140,90 @@ The [public controller](app/Http/Controllers/BlogPostController.php) independent
 
 ## Security and data integrity
 
-- **Access control.** The [admin route group](bootstrap/app.php) requires authentication and [two-factor verification](app/Http/Middleware/RequireTwoFactorAuthentication.php) on every request. The [image channel](routes/channels.php) checks the same session through the `access-admin` gate. All accounts have the same privileges.
+- **Access control.** The [admin route group](bootstrap/app.php) requires an active, current session, a verified email address and [two-factor verification](app/Http/Middleware/RequireTwoFactorAuthentication.php) on every request. The [image channel](routes/channels.php) requires a verified session and image read access.
 - **Accounts.** [Fortify](config/fortify.php) handles password login, password resets and two-factor challenges. Public registration and passkey login are disabled. The [provider](app/Providers/FortifyServiceProvider.php) records verification for the current user in the session after authenticator setup or a successful challenge.
 - **Uploads.** [SaveImageRequest](app/Http/Requests/Admin/Images/SaveImageRequest.php) validates the file, size, title and generated slug. The upload action checks readable JPEG dimensions, generates a ULID filename and extracts selected camera, lens, exposure and date fields. Missing EXIF is tolerated. [EXIF tests](tests/Feature/ImageExifTest.php) check which fields are stored.
 - **Media visibility.** Uploads use the public disk, including original JPEGs. Selecting EXIF fields for the database does not remove metadata from the original. Unpublishing a book restricts the page, and soft-deleting a photo retains its media. Neither operation provides private file access.
 - **Writes.** Models declare fillable attributes. Requests and actions select accepted fields, and database uniqueness constraints back up slug validation. The [book membership table](database/migrations/2026_11_23_000001_create_image_photo_book_table.php) uses foreign keys and a composite primary key to prevent duplicate pairs. The [cover reference](database/migrations/2026_11_23_000000_create_photo_books_table.php) becomes null on physical deletion. Row-lock behaviour depends on the database engine.
 - **Dependencies.** Lock files and scheduled update proposals support review. The checked-in CI workflow has no dedicated vulnerability audit step.
+
+### Administrator provisioning
+
+- **New database.** Run `php artisan migrate` and `php artisan app:create-first-admin` from a trusted console. Sign in, verify the email address and enrol an authenticator. The command refuses to run once any account exists.
+- **Existing database.** Back up the database, pause traffic and workers, verify the intended administrator's numeric ID and account ownership independently, then set `INITIAL_ADMIN_ID` to that ID. Refresh cached configuration before `php artisan migrate --force`. The migration checks the ID before altering the schema, grants only that account `C3FF` and leaves everyone else at `00`. Keep the setting for subsequent permission refreshes or remove it and refresh cached configuration. Provision any additional trusted managers explicitly.
+- **Deployment.** Rebuild assets and route caches, run `php artisan app:build-admin-menu` after clearing caches, and restart queue workers and Reverb. Verify that a permission manager can sign in and inspect permissions before restoring traffic. Rolling back drops grants and audit history. Restore a backup if necessary and avoid serving the old all-admin application.
+- **New permissions.** Run `php artisan app:provision-admin` to grant full access to every active area. The command uses an explicit numeric ID first, then `INITIAL_ADMIN_USER` (a numeric user ID), then `INITIAL_ADMIN_ID`. Refresh cached configuration after changing either setting. To include newly activated areas automatically, add `php artisan app:provision-admin --force --no-interaction` after migrations in a trusted deployment. This skips confirmation and restores all active grants, including any deliberately removed from that account. Unchanged grants produce no duplicate audit entry.
+- **Recovery.** On a trusted host run `php artisan app:provision-admin 42` with the verified account ID. Check the displayed email before confirming. This replaces its grants with full access to active areas only. It cannot change credentials or bypass 2FA. Use a different accessible, trusted account if the old administrator cannot authenticate. Restrict shell and database access, retain operator logs and keep a second manager with a tested recovery path.
+
+### Account suspension
+
+Open **Users**, choose an account and select **Suspend account** or **Reactivate account**. Both operations require `users.manage`. You cannot change your own status or act on someone whose grants exceed yours in any area. Suspension preserves existing grants and invalidates signed-in sessions and pending two-factor challenges on their next request. Reactivation requires a fresh login. Neither operation changes the password or authenticator.
+
+The [Fortify listeners](app/Providers/FortifyServiceProvider.php) count consecutive failed password, authenticator and recovery-code attempts per account, across sessions. The default is three. Set `AUTH_SUSPENSION_THRESHOLD` to a positive integer and refresh cached configuration to change it. Standard login throttling still applies separately. A successful login or reactivation clears the count. A correct password alone does not clear it when a second factor is required. Suspensions do not expire automatically. The [suspension action](app/Actions/Users/AccountSuspensionAction.php) records status changes in `permission_audits` and rotates the private image channel when a reader is suspended.
+
+Automatic suspension applies to administrators too. Someone who knows an account email can trigger a lockout. Keep a second trusted administrator and restrict console access. If no authorised manager can sign in, run `php artisan app:reactivate-user 42` on a trusted host, replacing 42 with the verified account ID. Check the displayed email before confirming. This restores sign-in without granting permissions or bypassing two-factor authentication. Routine permission provisioning does not reactivate an account.
+
+### Sign-in and verification
+
+[User](app/Models/User.php) implements Laravel's `MustVerifyEmail`. Neither migration nor provisioning marks an address verified. Configure `APP_URL` with the public HTTPS origin, a working `MAIL_MAILER`, transport credentials and `MAIL_FROM_ADDRESS` **before** creating accounts. Verify that the proxy preserves the signed host and scheme. The log mailer writes usable links to logs and is for isolated development only.
+
+1. Fortify checks the password. For an enrolled user, Fortify completes the authenticator or single-use recovery code challenge before creating the authenticated session. For an unenrolled user the password opens a session restricted to completing setup. Persistent login is disabled.
+2. [EnsureActiveAccount](app/Http/Middleware/EnsureActiveAccount.php) runs after session startup, including on public, Fortify, Inertia and broadcast requests. Suspended or stale sessions are invalidated first. Pending challenges carry the account version too.
+3. Unverified users land on `/email/verify`. Creation triggers a notification after commit. Existing accounts with no verified address can request a link there without help from another administrator. Follow the expiring signed link while signed in as the same user. Laravel checks the ID and current email hash. The notice, resend, verification, logout and necessary sign-in and password recovery routes remain reachable at the appropriate stage. A mail failure after commit can leave an account awaiting resend.
+4. The admin and personal settings groups require `auth`, `verified` and mandatory session-specific 2FA. Unenrolled users must set up and confirm an authenticator. [SecureFortifyOperations](app/Http/Middleware/SecureFortifyOperations.php) gates factor management and locks the account around Fortify challenge, setup, verification and recovery-code writes. Password confirmation protects sensitive actions. Route abilities and policies control administrative access. Personal settings remain available to verified ordinary members. Anonymous portfolio reads stay public.
+5. Changing the profile email requires a password confirmation within five minutes, clears verification and outstanding reset tokens, rotates the current session, revokes other sessions and sends a fresh verification link. Verify the new inbox before resuming. Check spelling carefully as settings are unavailable until verification.
+
+Login allows five attempts per address and IP and 30 per IP per minute. Factor challenges allow five per challenged account per minute. Verification and resend each allow six per account per minute. Password help and reset each allow six per IP per minute. The password broker also limits token creation to once a minute and expires tokens in 60 minutes. Configure trusted proxies correctly, use shared rate-limit storage and monitor distributed attempts. These limits do not prevent the targeted suspension described above. Location and device reputation play no part in access decisions.
+
+### Session revocation and lost authenticators
+
+- In **Settings > Security**, choose **Revoke all sessions**. Confirmation signs you out on every device, including this one. In **Users**, select a different account to revoke its sessions. The latter requires `users.manage` and the same delegation scope as suspension. Both DELETE routes require verified 2FA and a password confirmation within five minutes. If redirected to confirm, repeat the action afterwards.
+- [RevokeSessionsAction](app/Actions/Users/RevokeSessionsAction.php) increments `session_version` and invalidates remember credentials. Password changes and completed password resets also revoke every session and consume outstanding reset tokens. Ordinary revocation leaves the password, authenticator, verification, suspension and grants alone. Session records may remain until garbage collection. Each subsequent request and pending challenge checks the current version. Requests already in flight can finish. Security actions lock actor and target in ID order and recheck authority before writing.
+- Use `php artisan app:recover-two-factor 42` **only on a trusted console** after independently verifying the owner's identity to the enrolment standard. Compare the numeric ID, name and email with an independent record and explicitly confirm. Record operator identity and approval in the restricted operations log. No HTTP recovery or unattended confirmation is provided. This removes the secret, confirmation, recovery codes and outstanding password reset token, revokes all sessions and records a system recovery. It preserves password, verification status, suspension and grants. Use the separate reactivation procedure if necessary. Arrange immediate owner sign-in and new enrolment. Anyone knowing the password of an already verified account could race to enrol after recovery. Secure the mailbox and reset a suspected compromised password first.
+- Parallel sessions are allowed without a count limit. The default idle timeout is 120 minutes (`SESSION_LIFETIME`). There is no absolute lifetime. General password confirmation defaults to three hours (`AUTH_PASSWORD_TIMEOUT`). Use a server-side session store, HTTPS, `SESSION_SECURE_COOKIE=true`, HttpOnly and SameSite cookies. Disable debug and Telescope in production.
+- For an image reader, revocation rotates the private channel in the same transaction. [ImageChannel](app/Support/ImageChannel.php) adds the permanent permission revocation count to a separate generation counter. New installations with existing accounts move off the former channel on migration. Existing sockets are not forcibly disconnected. New broadcasts resolve the current generation, so old subscriptions stop receiving them. Events already addressed or in flight can still arrive. Remaining users should reload to subscribe again. Ordinary logout and idle expiry alone do not forcibly disconnect an existing socket. Use revoke-all for a lost device.
+
+### Authentication audit and deployment
+
+The [migration](database/migrations/2026_12_16_142201_create_authentication_audits_table.php) adds `authentication_audits` and a singleton `image_channel_state`. Pause requests, back up, run `php artisan migrate --force`, rebuild configuration, routes and assets and restart long-running workers and Reverb before reopening traffic. Do not reset the channel counter or roll back without preserving audit data and retiring old connections. Verify an existing administrator can receive email, complete setup and sign in. Keep a trusted console available for lockouts.
+
+[Authentication records](app/Actions/Users/RecordAuthenticationAction.php) contain event, outcome, timestamp and nullable actor and target IDs. Foreign key cascades are deliberately absent so deletion preserves evidence. Unknown password failures have no target. Password and factor failures, successful challenges and login, logout, password confirmation, change and reset, confirmed enrolment, code regeneration, console recovery, session revocation, email change and verification are recorded. A login and a factor challenge describe separate steps. Authenticated admin 403 responses are recorded by route name up to ten per actor and route per minute. Suspensions, reactivations and grants stay in `permission_audits`. Neither log has an editing endpoint. No credentials, input payloads, session IDs, IPs or user agents belong in the audit rows.
+
+Security changes and their audit writes share database transactions. Session storage, outbound mail and delivery of responses are separate. Restrict database and backup access and monitor failed writes, spikes in failures and available space. Run the Laravel scheduler every minute (`php artisan schedule:run`). The daily `prune-authentication-audits` task deletes authentication entries older than 90 days in batches of 1,000. Set an appropriate backup and secure export policy before deployment. Never apply that retention to permission audits or the channel counter. Review infrastructure access logs and redact signed URLs, reset tokens and cookies.
+
+Run `php vendor/bin/pest` including browser tests. For [row contention tests](tests/Feature/AccountConcurrencyTest.php) set `RUN_MYSQL_SECURITY_TESTS=1` for the test process and use a dedicated loopback MySQL instance with database create/drop privileges. This opt-in test creates and drops a randomly named schema, verifies InnoDB and synchronises separate worker processes. Run it on the deployed engine version and isolation settings before release. SQLite covers behaviour and rollback, without establishing production lock semantics. See the [focused ASVS review](SECURITY-REVIEW.md) for evidence and open risks.
+
+### Permission format
+
+[PermissionBitmap](app/Data/PermissionBitmap.php) holds immutable two-bit fields. A single bounded value fits the existing account lifecycle and avoids a role graph for a small fixed set of independent capabilities. The trade-offs are a permanent allocation registry, a capacity limit, awkward SQL reporting and whole-set updates. Relational grants are easier to query by permission and better suited to arbitrary per-object grants. Ownership checks belong in resource policies.
+
+| Area | Bits | Read mask | Full mask |
+| --- | --- | --- | --- |
+| users | 0-1 | 0001 | 0003 |
+| blog-posts | 2-3 | 0004 | 000C |
+| photo-books | 4-5 | 0010 | 0030 |
+| images | 6-7 | 0040 | 00C0 |
+| navigation | 8-9 | 0100 | 0300 |
+| pages (inactive) | 10-11 | 0400 | 0C00 |
+| site-configuration (inactive) | 12-13 | 1000 | 3000 |
+| permissions | 14-15 | 4000 | C000 |
+
+`users.permissions` stores uppercase hexadecimal with the most significant byte first. Bit zero is on the right. Leading zero bytes are removed, an odd digit count is padded on the left and zero is `00`. The decoder accepts 1-64 hexadecimal digits, processes one digit at a time and treats missing higher bits as zero. That gives 256 bits or 128 areas. Binary `00` means none, `01` read, `11` full including read. `10`, malformed input and nonzero unallocated bits are invalid. `55` reads the first four areas, `FF` manages them, `03FF` adds navigation. `FFFF` decodes all eight allocated fields, including the two inactive fields. Inactive fields have no gates or assignment UI and cannot open admin.
+
+To extend the registry, append a case to [PermissionArea](app/Enums/PermissionArea.php) at the next even offset (currently 16), or enable an already allocated area when implemented. Never move or reuse positions. Keep case names stable because they determine HTTP keys. Update TypeScript's `PermissionArea`, add route requirements, inspection views and tests. Existing shorter values grant nothing new. Review any imported dormant bits before activation. Deploy readers before writing a new bit and provision a trusted delegator for new areas.
+
+### Enforcement and delegation
+
+Fortify handles login. [RequireTwoFactorAuthentication](app/Http/Middleware/RequireTwoFactorAuthentication.php) enforces enrolment and session assurance on admin and account requests. Members return to the portfolio after verification and retain settings under `/admin/settings`. A direct request for an unauthorised admin page returns 403. [AuthorizationServiceProvider](app/Providers/AuthorizationServiceProvider.php) registers `access-admin` for any active access and `.read` and `.manage` for each active area. The gate alone does not check 2FA. Apply `->can('images.read')` to inspections and the corresponding manage ability to forms and writes. The image picker also requires image read access. Book editors without it may retain existing selections.
+
+In [admin routes](routes/admin.php), the menu helper applies the metadata ability as route middleware. The build command caches ordered definitions globally. [AdminMiddleware](app/Http/Middleware/AdminMiddleware.php) filters parents and children per request. The shared `auth.abilities` and admin menu are always included on applicable Inertia responses, including partial reloads. React uses `useCan` for presentation. The session stores verification, never permission grants. Server checks use the authenticated account loaded for each request. Open screens can still show stale controls until another request. The [private channel](app/Support/ImageChannel.php) changes generation on upgrade and whenever image read access is lost. Existing sockets receive no subsequent updates on the old channel. Remaining readers should reload to resubscribe. Keep the audit table append-only because the generation counts revocations. Events already in flight cannot be recalled.
+
+- `users.read` exposes profile fields via `UserResource`. `users.manage` creates accounts with zero access and permits display-name changes for ordinary accounts or oneself. Email, passwords and authentication settings stay self-service. Verify a new member independently and ensure they control their credentials and authenticator before granting authority.
+- `permissions.read` exposes ID, name, structured grants and contextual editability via `PermissionResource`. JSON and Inertia use the same resources. The raw column is hidden and excluded from mass assignment. `PUT /admin/permissions/{user}` requires `permissions.manage` and a `permissions` object containing **every** active key with `none`, `read` or `full`. Missing, extra and inactive keys fail validation. This is full replacement. Refresh before editing because a later authorised save can overwrite an earlier one.
+- The [policy](app/Policies/UserPolicy.php) and [assignment action](app/Actions/Users/UpdatePermissionsAction.php) require a different target. Both the old and proposed grants must fit within the actor's own level in every area. Both accounts are locked in ID order and authority is rechecked inside the transaction. The acting manager remains a manager. Managers cannot delete their own accounts, so another authorised manager must demote them first. Deletion locks and rechecks the account. There is no administrative deletion endpoint.
+- Successful changes and removal of grants during deletion write `permission_audits` in the same transaction. Records retain actor and target IDs, operation, before and after values, outcome and time. Bootstrap, migration and recovery have a system actor (null). Ordinary endpoints cannot edit the log. Preserve it in backups. Direct SQL changes bypass validation, auditing and subscription rotation.
+
+Run the [bitmap tests](tests/Unit/PermissionBitmapTest.php), [permission scenarios](tests/Feature/PermissionsTest.php), channel tests and browser suite when changing authorisation. Cover each offset, malformed values, cross-user cache isolation, denied writes, stale actors, protected accounts, settings and 2FA. Test competing transactions on the deployment database as well. SQLite tests exercise stale decisions but do not emulate production row locks.
 
 ## Local development
 
@@ -243,7 +321,7 @@ For compiled assets without hot reloading, use `npm run build` in place of the V
 
 ### First visit
 
-1. On an empty installation run `php artisan app:create-first-admin`. Open `/admin`, sign in, set up an authenticator app and save the recovery codes. Use **Add user** at `/admin/users/create` for subsequent accounts. Run `php artisan app:build-admin-menu` after upgrading to refresh the cached menu.
+1. On an empty installation run `php artisan app:create-first-admin`. Open `/admin`, sign in, verify your email address, set up an authenticator app and save the recovery codes. Use **Add user** at `/admin/users/create` for subsequent accounts. Run `php artisan app:build-admin-menu` after upgrading to refresh the cached menu.
 2. Upload a JPEG at `/admin/photos/upload`. Watch `/admin/photos` for completion. If it remains staged, check the queue listener.
 3. Create a book at `/admin/photo-books/create`, select the photo, choose a cover and publish. Open `/photo-books` as a guest.
 4. Create an article at `/admin/blog-posts/create`. Compare a draft with a post whose publication time has passed at `/blog`.
@@ -307,7 +385,6 @@ The photo library, public books, blog and menu editor are implemented. The [admi
 
 Known limitations include the access model described above and the following integration gaps.
 
-- Email verification is enabled in configuration, but [User](app/Models/User.php) does not implement `MustVerifyEmail`. A verified address is not an administration requirement.
 - Publication is controlled at book level. The [public gallery](app/Http/Controllers/PhotoBookController.php) does not filter attached photos by the individual image’s `published` field.
 
 ## Author

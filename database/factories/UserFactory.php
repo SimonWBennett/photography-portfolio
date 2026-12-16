@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Data\PermissionBitmap;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
@@ -34,6 +35,11 @@ class UserFactory extends Factory
             'two_factor_recovery_codes' => null,
             'two_factor_confirmed_at' => null,
         ];
+    }
+
+    public function administrator(): static
+    {
+        return $this->state(['permissions' => PermissionBitmap::administrator()]);
     }
 
     /**

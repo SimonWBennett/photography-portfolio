@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\RequireTwoFactorAuthentication;
+use App\Http\Middleware\SecureFortifyOperations;
 use Laravel\Fortify\Features;
 
 return [
@@ -102,7 +103,7 @@ return [
     |
     */
 
-    'middleware' => ['web', RequireTwoFactorAuthentication::class],
+    'middleware' => ['web', SecureFortifyOperations::class, RequireTwoFactorAuthentication::class],
 
     /*
     |--------------------------------------------------------------------------
@@ -118,6 +119,7 @@ return [
     'limiters' => [
         'login' => 'login',
         'two-factor' => 'two-factor',
+        'verification' => 'verification',
     ],
 
     /*

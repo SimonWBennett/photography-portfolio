@@ -38,7 +38,7 @@ class RequireTwoFactorAuthentication
             return to_route('two-factor.setup');
         }
 
-        if ($user->cannot('access-admin')) {
+        if ($user->cannot('verified-session')) {
             Auth::logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();

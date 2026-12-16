@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { MenuGroup } from '@/components/navigation/menu-group';
 import { DraftMenuItemRow } from '@/components/navigation/menu-item-form';
 import { Button } from '@/components/ui/button';
+import { useCan } from '@/hooks/use-can';
 import { useMenuReordering } from '@/hooks/use-menu-reordering';
 import type { MenuLocation, NavigationMenuItem } from '@/lib/menu-order';
 import { destroy } from '@/routes/admin/navigation';
@@ -17,11 +18,76 @@ type NavigationProps = {
 };
 
 const Navigation: FC<NavigationProps> = ({ menuLocations, menus }) => {
+    const manage = useCan('navigation.manage');
     const nextDraftId = useRef(0);
     const [drafts, setDrafts] = useState<Record<string, number[]>>({});
     const [openParentId, setOpenParentId] = useState<number | null>(null);
     const [saving, setSaving] = useState(false);
     const ordering = useMenuReordering(saving, setSaving);
+
+    if (!manage) {
+        return (
+            <section className="space-y-6 p-6">
+                <Head title="Navigation" />
+                <h1 className="text-2xl font-semibold">Navigation</h1>
+                {menuLocations.map((location) => (
+                    <section key={location}>
+                        <h2 className="text-xl capitalize">{location}</h2>
+                        {Object.entries(menus[location] ?? {}).map(
+                            ([name, items]) => {
+                                const ordered = Object.values(items).sort(
+                                    (a, b) => a.position - b.position,
+                                );
+                                function row(item: NavigationMenuItem) {
+                                    return (
+                                        <li
+                                            key={item.id}
+                                            className="border-b py-2"
+                                        >
+                                            {item.text}{' '}
+                                            {!item.is_active && '(inactive)'}
+                                            <span className="block text-sm text-muted-foreground">
+                                                {item.href}
+                                            </span>
+                                        </li>
+                                    );
+                                }
+
+                                return (
+                                    <div key={name}>
+                                        <h3 className="mt-4 font-semibold">
+                                            {name}
+                                        </h3>
+                                        <ul>
+                                            {ordered
+                                                .filter(
+                                                    (item) => !item.parent_id,
+                                                )
+                                                .map((item) => (
+                                                    <li key={item.id}>
+                                                        <ul>{row(item)}</ul>
+                                                        <ul className="ml-6">
+                                                            {ordered
+                                                                .filter(
+                                                                    (child) =>
+                                                                        child.parent_id ===
+                                                                        item.id,
+                                                                )
+                                                                .map(row)}
+                                                        </ul>
+                                                    </li>
+                                                ))}
+                                        </ul>
+                                    </div>
+                                );
+                            },
+                        )}
+                        {!menus[location] && <p>No menu items.</p>}
+                    </section>
+                ))}
+            </section>
+        );
+    }
 
     function deleteItem(item: NavigationMenuItem, childGroup: string) {
         router.visit(destroy(item.id), {

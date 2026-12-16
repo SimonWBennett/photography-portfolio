@@ -1,5 +1,8 @@
-import { Link } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import { ChevronDownIcon } from 'lucide-react';
+import { logout } from '@/routes';
+import { home } from '@/routes/admin';
+import { edit } from '@/routes/admin/profile';
 import type { MainMenu, SiteLogo } from '@/types/site';
 
 type SiteHeaderProps = {
@@ -38,6 +41,8 @@ function MenuItems({ menu }: { menu: MainMenu }) {
 }
 
 export default function SiteHeader({ logo, mainMenu }: SiteHeaderProps) {
+    const { user, abilities } = usePage().props.auth;
+
     return (
         <header className="px-4 py-8">
             <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-8 gap-y-4">
@@ -55,6 +60,23 @@ export default function SiteHeader({ logo, mainMenu }: SiteHeaderProps) {
                 >
                     <ul className="flex flex-wrap items-center justify-center gap-x-8 gap-y-2">
                         <MenuItems menu={mainMenu} />
+                        {user && (
+                            <>
+                                {abilities['access-admin'] && (
+                                    <li>
+                                        <Link href={home()}>Dashboard</Link>
+                                    </li>
+                                )}
+                                <li>
+                                    <Link href={edit()}>Settings</Link>
+                                </li>
+                                <li>
+                                    <Link as="button" href={logout()}>
+                                        Log out
+                                    </Link>
+                                </li>
+                            </>
+                        )}
                     </ul>
                 </nav>
             </div>

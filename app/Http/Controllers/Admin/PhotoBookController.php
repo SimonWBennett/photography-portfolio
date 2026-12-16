@@ -33,7 +33,7 @@ class PhotoBookController extends Controller
             'admin/photobooks/create',
             [
                 'search' => fn () => request()->string('search')->toString(),
-                'images' => fn () => $getImages->paginate(selector: true),
+                'images' => fn () => request()->user()->can('images.read') ? $getImages->paginate(selector: true) : null,
                 'previewSlug' => Inertia::optional(function () {
                     $title = request()->string('title')->limit(255, '')->toString();
 
@@ -56,14 +56,14 @@ class PhotoBookController extends Controller
             'photoBook' => fn () => $getPhotoBook->handle($photoBook),
             'slug' => $photoBook->slug,
             'search' => fn () => request()->string('search')->toString(),
-            'images' => fn () => $getImages->paginate(selector: true),
+            'images' => fn () => request()->user()->can('images.read') ? $getImages->paginate(selector: true) : null,
             'saveUrl' => route('admin.photo-books.update', $photoBook, absolute: false),
         ]);
     }
 
     public function update(UpdatePhotoBookRequest $request, PhotoBook $photoBook, UpdatePhotoBookAction $updatePhotoBook): RedirectResponse
     {
-        $updatePhotoBook->handle($photoBook, $request->photoBookData());
+        $updatePhotoBook->handle($photoBook, $request->photoBookData(), $request->user()->can('images.read'));
 
         return to_route('admin.photo-books.index');
     }

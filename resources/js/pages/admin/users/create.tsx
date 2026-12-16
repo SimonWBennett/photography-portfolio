@@ -18,8 +18,8 @@ export default function CreateUser({ passwordRules }: Props) {
             <div className="space-y-2">
                 <h1 className="text-2xl font-semibold">Add user</h1>
                 <p className="text-sm text-muted-foreground">
-                    This account will have full admin access after setting up
-                    two-factor authentication at first login.
+                    New accounts must set up two-factor authentication.
+                    Administrative access is assigned separately.
                 </p>
             </div>
             <Form

@@ -33,7 +33,7 @@ it('requires authentication for every admin route including writes', function ()
 });
 
 it('requires a confirmed authenticator before granting first-time admin access', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->administrator()->create();
     $this->post('/login', ['email' => $user->email, 'password' => 'password'])
         ->assertRedirectToRoute('admin.home');
     $this->get('/admin')->assertRedirectToRoute('two-factor.setup');
@@ -59,7 +59,7 @@ it('requires a confirmed authenticator before granting first-time admin access',
 });
 
 it('requires a valid second factor and returns to the requested admin page', function () {
-    $user = User::factory()->withTwoFactor()->create([
+    $user = User::factory()->administrator()->withTwoFactor()->create([
         'two_factor_secret' => encrypt(app(Google2FA::class)->generateSecretKey()),
     ]);
 
@@ -82,7 +82,7 @@ it('requires a valid second factor and returns to the requested admin page', fun
 });
 
 it('accepts a single-use recovery code during login', function () {
-    $user = User::factory()->withTwoFactor()->create();
+    $user = User::factory()->administrator()->withTwoFactor()->create();
     $this->post('/login', ['email' => $user->email, 'password' => 'password']);
     $this->post(route('two-factor.login.store'), ['recovery_code' => 'recovery-code-1'])
         ->assertRedirectToRoute('admin.home');
@@ -92,7 +92,7 @@ it('accepts a single-use recovery code during login', function () {
 });
 
 it('requires a fresh login for an enrolled account without a verified session', function () {
-    $this->actingAs(User::factory()->withTwoFactor()->create())
+    $this->actingAs(User::factory()->administrator()->withTwoFactor()->create())
         ->get('/admin')->assertRedirectToRoute('login');
     $this->assertGuest();
 });

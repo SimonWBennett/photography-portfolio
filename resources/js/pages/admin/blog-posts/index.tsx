@@ -1,7 +1,8 @@
 import { Head, Link } from '@inertiajs/react';
 import DeleteBlogPostButton from '@/components/delete-blog-post-button';
 import { Button } from '@/components/ui/button';
-import { create, edit } from '@/routes/admin/blog-posts';
+import { useCan } from '@/hooks/use-can';
+import { create, edit, show } from '@/routes/admin/blog-posts';
 
 type BlogPost = {
     id: number;
@@ -22,14 +23,18 @@ export default function Index({
 }: {
     blogPosts: { data: BlogPost[] };
 }) {
+    const manage = useCan('blog-posts.manage');
+
     return (
         <div className="p-6">
             <Head title="Blog Posts" />
             <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
                 <h1 className="text-2xl font-semibold">Blog Posts</h1>
-                <Button asChild>
-                    <Link href={create()}>Create Blog Post</Link>
-                </Button>
+                {manage && (
+                    <Button asChild>
+                        <Link href={create()}>Create Blog Post</Link>
+                    </Button>
+                )}
             </div>
 
             {blogPosts.data.length > 0 ? (
@@ -40,7 +45,9 @@ export default function Index({
                             className="flex items-center pr-4 hover:bg-muted/50"
                         >
                             <Link
-                                href={edit(post.slug)}
+                                href={
+                                    manage ? edit(post.slug) : show(post.slug)
+                                }
                                 className="flex min-w-0 flex-1 items-center justify-between gap-4 p-4 focus-visible:outline-2 focus-visible:outline-ring"
                             >
                                 <div className="min-w-0 space-y-1 wrap-break-word">
@@ -73,14 +80,16 @@ export default function Index({
                                     </p>
                                 </div>
                                 <span className="text-sm font-medium underline underline-offset-4">
-                                    Edit
+                                    {manage ? 'Edit' : 'View'}
                                 </span>
                             </Link>
-                            <DeleteBlogPostButton
-                                post={post}
-                                variant="link"
-                                preserveScroll
-                            />
+                            {manage && (
+                                <DeleteBlogPostButton
+                                    post={post}
+                                    variant="link"
+                                    preserveScroll
+                                />
+                            )}
                         </li>
                     ))}
                 </ul>

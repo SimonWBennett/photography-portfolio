@@ -8,30 +8,30 @@ use Illuminate\Support\Facades\Cache;
 use Inertia\Inertia;
 use Symfony\Component\HttpFoundation\Response;
 
-/**
- * @phpstan-type MenuLink array{key: string, text: string, parent: string, order: int, href: string}
- * @phpstan-type MenuItem array{key: string, text: string, parent: string, order: int, href: string, children?: iterable<array-key, MenuLink>}
- */
 class AdminMiddleware
 {
-    /**
-     * Handle an incoming request.
-     *
-     * @param  Closure(Request): (Response)  $next
-     */
+    /** @param Closure(Request):Response $next */
     public function handle(Request $request, Closure $next): Response
     {
-        /** @var iterable<array-key, MenuItem> $cachedAdminMenu Older entries may contain collections at either level. */
-        $cachedAdminMenu = Cache::get(config('site-settings.adminMenuCacheKey'), []);
-        $adminMenu = array_map(
-            static fn (array $item): array => [
-                ...$item,
-                'children' => iterator_to_array($item['children'] ?? [], preserve_keys: false),
-            ],
-            iterator_to_array($cachedAdminMenu, preserve_keys: false),
-        );
+        /** @var iterable<array-key,array{key:string,href:string,ability?:string,children?:iterable<array-key,array<string,mixed>>}> $menu */
+        $menu = Cache::get(config('site-settings.adminMenuCacheKey'), []);
+        $visible = static function (array $item) use ($request): bool {
+            $ability = $item['ability'] ?? null;
+            if (! $ability) {
+                $route = app('router')->getRoutes()->getByName('admin.'.$item['key']) ?? app('router')->getRoutes()->getByName('admin.'.$item['key'].'.index');
+                if (! $route || route($route->getName(), absolute: false) !== $item['href']) {
+                    return false;
+                }
+                $ability = $route->getMetadata('ability');
+            }
 
-        Inertia::share('adminMenu', $adminMenu);
+            return is_string($ability) && $request->user()?->can($ability);
+        };
+        $filtered = collect($menu)->filter($visible)->map(static fn (array $item): array => [
+            ...$item,
+            'children' => collect($item['children'] ?? [])->filter($visible)->values()->all(),
+        ])->values()->all();
+        Inertia::share('adminMenu', Inertia::always($filtered));
 
         return $next($request);
     }

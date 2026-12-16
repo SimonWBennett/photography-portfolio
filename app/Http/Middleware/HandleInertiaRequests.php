@@ -5,7 +5,9 @@ namespace App\Http\Middleware;
 use App\Actions\General\GetMenuAction;
 use App\Enums\MenuLocation;
 use App\Http\Resources\UserResource;
+use App\Providers\AuthorizationServiceProvider;
 use Illuminate\Http\Request;
+use Inertia\Inertia;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
@@ -47,12 +49,13 @@ class HandleInertiaRequests extends Middleware
         return [
             ...parent::share($request),
             'name' => config('app.name'),
-            'auth' => fn () => [
+            'auth' => Inertia::always(fn () => [
+                'abilities' => AuthorizationServiceProvider::abilities($user),
                 'user' => $user === null ? null : UserResource::make($user)->resolve($request),
-            ],
+            ]),
             'site' => fn () => [
                 'logo' => config('site-settings.logo'),
-                'mainNavigation' => $request->routeIs('admin.*') ? [] : $this->getMenu->handle(
+                'mainNavigation' => $request->routeIs('admin.*') && ! $request->is('admin/settings*') ? [] : $this->getMenu->handle(
                     'main',
                     MenuLocation::Header
                 ),

@@ -7,7 +7,28 @@ export type User = {
     updated_at: string | null;
 };
 
+export type AdminUser = User & {
+    suspended: boolean;
+    canChangeSuspension: boolean;
+    canRevokeSessions: boolean;
+};
+
+export type PermissionArea =
+    | 'users'
+    | 'blog-posts'
+    | 'photo-books'
+    | 'images'
+    | 'navigation'
+    | 'permissions';
+export type AccessLevel = 'none' | 'read' | 'full';
+export type PermissionAssignments = Record<PermissionArea, AccessLevel>;
+export type PermissionAccount = Pick<User, 'id' | 'name'> & {
+    permissions: PermissionAssignments;
+    editable: boolean;
+};
+export type Ability = 'access-admin' | `${PermissionArea}.${'read' | 'manage'}`;
 export type Auth = {
+    abilities: Record<Ability, boolean>;
     user: User | null;
 };
 

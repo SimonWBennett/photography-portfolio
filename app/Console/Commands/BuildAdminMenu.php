@@ -30,6 +30,7 @@ class BuildAdminMenu extends Command
                 }
 
                 return [
+                    'ability' => $metadata['ability'],
                     'key' => $metadata['key'],
                     'text' => $metadata['label'],
                     'parent' => $metadata['parent'] ?? 'top-level',
