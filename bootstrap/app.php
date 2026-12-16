@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\AdminMiddleware;
+use App\Http\Middleware\EnsureActiveAccount;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\RequireTwoFactorAuthentication;
@@ -10,6 +11,7 @@ use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Middleware\SubstituteBindings;
+use Illuminate\Session\Middleware\StartSession;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -28,12 +30,14 @@ return Application::configure(basePath: dirname(__DIR__))
         }
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->appendToPriorityList(StartSession::class, EnsureActiveAccount::class);
         $middleware->prependToPriorityList(SubstituteBindings::class, RequireTwoFactorAuthentication::class);
         $middleware->redirectUsersTo(fn (Request $request): string => route($request->user()?->can('access-admin') ? 'admin.home' : 'home'));
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
         $middleware->trimStrings(except: ['body']);
 
         $middleware->web(append: [
+            EnsureActiveAccount::class,
             HandleAppearance::class,
             HandleInertiaRequests::class,
             AddLinkHeadersForPreloadedAssets::class,

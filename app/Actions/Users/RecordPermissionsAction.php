@@ -24,7 +24,7 @@ class RecordPermissionsAction
             'operation' => $operation,
             'previous' => $before->hex(),
             'current' => $next->hex(),
-            'images_revoked' => $before->reads(PermissionArea::IMAGES) && ! $next->reads(PermissionArea::IMAGES),
+            'images_revoked' => $before->reads(PermissionArea::IMAGES) && ($user->suspended || ! $next->reads(PermissionArea::IMAGES)),
             'outcome' => 'success',
             'created_at' => now(),
         ]);

@@ -71,3 +71,14 @@ it('shows readers their posts without mutation controls', function () {
     visit('/admin/blog-posts')->assertSee($post->title)->assertDontSee('Edit')->assertDontSee('Delete')
         ->assertDontSee('Create Blog Post')->assertDontSee('Navigation')->click('View')->assertSee('Markdown')->assertNoJavaScriptErrors();
 });
+
+it('suspends and reactivates a member from the account screen', function () {
+    $this->actingAsAdmin();
+    $user = User::factory()->create();
+    visit(route('admin.users.show', $user, absolute: false))
+        ->click('Suspend account')->assertSee('Account suspended.')->assertSee('Reactivate account')
+        ->click('Reactivate account')->assertSee('Account reactivated.')->assertSee('Suspend account')
+        ->assertNoJavaScriptErrors();
+    expect($user->fresh()->suspended)->toBeFalse();
+    $this->assertDatabaseCount('permission_audits', 2);
+});

@@ -4,7 +4,9 @@ namespace App\Providers;
 
 use App\Actions\Fortify\CreateNewUser;
 use App\Actions\Fortify\ResetUserPassword;
+use App\Actions\Users\AccountSuspensionAction;
 use App\Models\User;
+use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -13,8 +15,11 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
+use Laravel\Fortify\Events\TwoFactorAuthenticationChallenged;
 use Laravel\Fortify\Events\TwoFactorAuthenticationConfirmed;
+use Laravel\Fortify\Events\TwoFactorAuthenticationFailed;
 use Laravel\Fortify\Events\ValidTwoFactorAuthenticationCodeProvided;
 use Laravel\Fortify\Features;
 use Laravel\Fortify\Fortify;
@@ -32,9 +37,33 @@ class FortifyServiceProvider extends ServiceProvider
     /**
      * Bootstrap any application services.
      */
-    public function boot(): void
+    public function boot(AccountSuspensionAction $suspension): void
     {
-        Event::listen(Login::class, function (Login $event): void {
+        Event::listen([Failed::class, TwoFactorAuthenticationFailed::class], function (Failed|TwoFactorAuthenticationFailed $event) use ($suspension): void {
+            if (request()->routeIs('login.store', 'two-factor.login.store') && $event->user instanceof User) {
+                $suspension->recordFailure($event->user);
+            }
+        });
+
+        Event::listen(TwoFactorAuthenticationChallenged::class, function (TwoFactorAuthenticationChallenged $event): void {
+            if ($event->user->suspended) {
+                session()->forget('login');
+                throw ValidationException::withMessages([Fortify::username() => __('auth.failed')]);
+            }
+            session()->put('login.session_version', $event->user->session_version);
+        });
+
+        Event::listen(Login::class, function (Login $event) use ($suspension): void {
+            if ($event->user instanceof User) {
+                if (! $suspension->completeLogin($event->user)) {
+                    session()->invalidate();
+                    session()->regenerateToken();
+                    throw ValidationException::withMessages([Fortify::username() => __('auth.failed')]);
+                }
+                session()->put('auth.session_version', $event->user->session_version);
+                session()->forget('login');
+            }
+
             if (! $event->remember && request()->routeIs('login.store', 'two-factor.login.store')) {
                 session()->passwordConfirmed();
                 if ($event->user instanceof User && $event->user->cannot('access-admin')) {

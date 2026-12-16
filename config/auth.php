@@ -3,6 +3,9 @@
 use App\Models\User;
 
 return [
+    'suspension_threshold' => filter_var(env('AUTH_SUSPENSION_THRESHOLD', 3), FILTER_VALIDATE_INT, [
+        'options' => ['min_range' => 1, 'max_range' => 2147483647, 'default' => 3],
+    ]),
 
     /*
     |--------------------------------------------------------------------------

@@ -10,6 +10,6 @@ class GetUsersAction
     /** @return Collection<int,User> */
     public function handle(): Collection
     {
-        return User::query()->orderBy('name')->orderBy('id')->get(['id', 'name', 'email', 'email_verified_at', 'created_at', 'updated_at', 'permissions']);
+        return User::query()->orderBy('name')->orderBy('id')->get(['id', 'name', 'email', 'email_verified_at', 'created_at', 'updated_at', 'permissions', 'suspended']);
     }
 }

@@ -20,6 +20,9 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
 
 /**
  * @property PermissionBitmap $permissions
+ * @property bool $suspended
+ * @property int $failed_login_attempts
+ * @property int $session_version
  * @property int $id
  * @property string $name
  * @property string $email
@@ -33,13 +36,18 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property Carbon|null $updated_at
  */
 #[Fillable(['name', 'email', 'password'])]
-#[Hidden(['permissions', 'password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
+#[Hidden(['failed_login_attempts', 'session_version', 'permissions', 'password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
 class User extends Authenticatable implements PasskeyUser
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
 
-    protected $attributes = ['permissions' => '00'];
+    protected $attributes = [
+        'permissions' => '00',
+        'suspended' => false,
+        'failed_login_attempts' => 0,
+        'session_version' => 0,
+    ];
 
     /** @return Attribute<PermissionBitmap,PermissionBitmap|string> */
     protected function permissions(): Attribute
@@ -83,6 +91,9 @@ class User extends Authenticatable implements PasskeyUser
     protected function casts(): array
     {
         return [
+            'suspended' => 'boolean',
+            'failed_login_attempts' => 'integer',
+            'session_version' => 'integer',
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'two_factor_confirmed_at' => 'datetime',

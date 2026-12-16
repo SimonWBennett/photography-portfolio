@@ -214,6 +214,16 @@ Route::get('users/{user}', [UserController::class, 'show'])->can('users.read')
 Route::patch('users/{user}', [UserController::class, 'update'])->can('users.manage')
     ->name('users.update');
 
+Route::patch('users/{user}/suspend', [UserController::class, 'suspend'])
+    ->can('users.manage')
+    ->can('changeSuspension', 'user')
+    ->name('users.suspend');
+
+Route::patch('users/{user}/reactivate', [UserController::class, 'reactivate'])
+    ->can('users.manage')
+    ->can('changeSuspension', 'user')
+    ->name('users.reactivate');
+
 $menu(
     Route::get('permissions', [PermissionController::class, 'index'])
         ->name('permissions.index'),

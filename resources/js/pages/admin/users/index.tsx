@@ -2,8 +2,8 @@ import { Head, Link } from '@inertiajs/react';
 import { Button } from '@/components/ui/button';
 import { useCan } from '@/hooks/use-can';
 import { create, show } from '@/routes/admin/users';
-import type { User } from '@/types/auth';
-export default function Users({ users }: { users: User[] }) {
+import type { AdminUser } from '@/types/auth';
+export default function Users({ users }: { users: AdminUser[] }) {
     const manage = useCan('users.manage');
 
     return (
@@ -25,6 +25,11 @@ export default function Users({ users }: { users: User[] }) {
                             href={show(user.id)}
                         >
                             {user.name}
+                            {user.suspended && (
+                                <span className="ml-3 rounded-md bg-destructive/10 px-2 py-1 text-sm font-medium text-destructive">
+                                    Suspended
+                                </span>
+                            )}
                             <span className="block text-sm text-muted-foreground">
                                 {user.email}
                             </span>

@@ -5,13 +5,13 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useCan } from '@/hooks/use-can';
 import { show } from '@/routes/admin/permissions';
-import { index, update } from '@/routes/admin/users';
-import type { User } from '@/types/auth';
+import { index, update, suspend, reactivate } from '@/routes/admin/users';
+import type { AdminUser } from '@/types/auth';
 export default function Account({
     account,
     editable,
 }: {
-    account: User;
+    account: AdminUser;
     editable: boolean;
 }) {
     const permissions = useCan('permissions.read');
@@ -25,6 +25,38 @@ export default function Account({
             </Link>
             <h1 className="text-2xl font-semibold">{account.name}</h1>
             <p>{account.email}</p>
+            <section
+                className="space-y-3 rounded-md border p-4"
+                aria-labelledby="status"
+            >
+                <h2 id="status" className="font-semibold">
+                    Account status
+                </h2>
+                <p>{account.suspended ? 'Suspended' : 'Active'}</p>
+                {manage && account.canChangeSuspension && (
+                    <Form
+                        {...(account.suspended
+                            ? reactivate.form(account.id)
+                            : suspend.form(account.id))}
+                        disableWhileProcessing
+                    >
+                        <p className="mb-3 text-sm text-muted-foreground">
+                            {account.suspended
+                                ? 'Reactivation clears failed login attempts and allows a fresh sign-in.'
+                                : 'Suspension blocks sign-in and ends existing sessions. Permissions are preserved.'}
+                        </p>
+                        <Button
+                            variant={
+                                account.suspended ? 'default' : 'destructive'
+                            }
+                        >
+                            {account.suspended
+                                ? 'Reactivate account'
+                                : 'Suspend account'}
+                        </Button>
+                    </Form>
+                )}
+            </section>
             {permissions && (
                 <Link className="block underline" href={show(account.id)}>
                     View permissions

@@ -7,6 +7,11 @@ export type User = {
     updated_at: string | null;
 };
 
+export type AdminUser = User & {
+    suspended: boolean;
+    canChangeSuspension: boolean;
+};
+
 export type PermissionArea =
     | 'users'
     | 'blog-posts'

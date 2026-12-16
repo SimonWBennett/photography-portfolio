@@ -3,12 +3,13 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Actions\Fortify\CreateNewUser;
+use App\Actions\Users\AccountSuspensionAction;
 use App\Actions\Users\GetUsersAction;
 use App\Actions\Users\UpdateUserAction;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\StoreUserRequest;
 use App\Http\Requests\Admin\UpdateUserRequest;
-use App\Http\Resources\UserResource;
+use App\Http\Resources\AdminUserResource;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -21,14 +22,14 @@ class UserController extends Controller
 {
     public function index(Request $request, GetUsersAction $list): Response|AnonymousResourceCollection
     {
-        $users = UserResource::collection($list->handle());
+        $users = AdminUserResource::collection($list->handle());
 
         return $request->expectsJson() ? $users : Inertia::render('admin/users/index', ['users' => $users->resolve($request)]);
     }
 
-    public function show(Request $request, User $user): Response|UserResource
+    public function show(Request $request, User $user): Response|AdminUserResource
     {
-        $resource = new UserResource($user);
+        $resource = new AdminUserResource($user);
 
         return $request->expectsJson() ? $resource : Inertia::render('admin/users/show', ['account' => $resource->resolve($request), 'editable' => $request->user()->can('update', $user)]);
     }
@@ -37,6 +38,22 @@ class UserController extends Controller
     {
         $update->handle($request->user(), $user, $request->userData());
         Inertia::flash('toast', ['type' => 'success', 'message' => 'User updated.']);
+
+        return to_route('admin.users.show', $user);
+    }
+
+    public function suspend(Request $request, User $user, AccountSuspensionAction $suspension): RedirectResponse
+    {
+        $suspension->handle($request->user(), $user, true);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Account suspended.')]);
+
+        return to_route('admin.users.show', $user);
+    }
+
+    public function reactivate(Request $request, User $user, AccountSuspensionAction $suspension): RedirectResponse
+    {
+        $suspension->handle($request->user(), $user, false);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Account reactivated.')]);
 
         return to_route('admin.users.show', $user);
     }
