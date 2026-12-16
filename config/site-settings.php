@@ -2,6 +2,8 @@
 
 return [
     'initialAdminId' => env('INITIAL_ADMIN_ID'),
+    'initialAdminUser' => env('INITIAL_ADMIN_USER'),
+
     // Logo information for the site header
     'logo' => [
         'imagePath' => '/storage/logo.webp',

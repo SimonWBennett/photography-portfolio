@@ -2,6 +2,7 @@
 
 use App\Actions\Users\UpdatePermissionsAction;
 use App\Data\PermissionBitmap;
+use App\Enums\PermissionArea;
 use App\Models\BlogPost;
 use App\Models\Image;
 use App\Models\MenuItem;
@@ -147,6 +148,44 @@ it('provisions only the confirmed account and records recovery', function () {
     expect($user->fresh()->permissions->hex())->toBe('C3FF');
     $this->assertDatabaseHas('permission_audits', ['operation' => 'provision', 'user_id' => $user->id]);
 });
+
+it('refreshes every active permission for the configured administrator on deployment', function () {
+    $admin = User::factory()->create(['permissions' => 'C001']);
+    $other = User::factory()->create();
+    config(['site-settings.initialAdminUser' => (string) $admin->id, 'site-settings.initialAdminId' => $other->id]);
+
+    $this->artisan('app:provision-admin --force')->assertSuccessful();
+    $this->artisan('app:provision-admin --force')->assertSuccessful();
+
+    $admin->refresh();
+    foreach (PermissionArea::active() as $area) {
+        expect($admin->hasFullAccess($area))->toBeTrue();
+    }
+    expect($other->fresh()->hasAnyAdminAccess())->toBeFalse();
+    $this->assertDatabaseCount('permission_audits', 1);
+});
+
+it('supports the migration setting and prioritises explicit IDs', function () {
+    $admin = User::factory()->create();
+    $other = User::factory()->create();
+    config(['site-settings.initialAdminUser' => null, 'site-settings.initialAdminId' => $admin->id]);
+
+    $this->artisan('app:provision-admin')
+        ->expectsConfirmation("Grant all permissions to #{$admin->id} ({$admin->email})?", 'yes')
+        ->assertSuccessful();
+    config(['site-settings.initialAdminUser' => $admin->id]);
+    $this->artisan('app:provision-admin', ['id' => $other->id, '--force' => true])->assertSuccessful();
+
+    expect($admin->fresh()->can('permissions.manage'))->toBeTrue()
+        ->and($other->fresh()->can('permissions.manage'))->toBeTrue();
+});
+
+it('fails without a valid provisioning target', function (mixed $id) {
+    User::factory()->create();
+    config(['site-settings.initialAdminUser' => $id, 'site-settings.initialAdminId' => null]);
+    $this->artisan('app:provision-admin --force')->assertFailed();
+    $this->assertDatabaseEmpty('permission_audits');
+})->with([null, true, 'invalid', '0', '999999']);
 
 it('requires an explicit existing account before upgrading and grants only that account', function () {
     $member = User::factory()->create();
