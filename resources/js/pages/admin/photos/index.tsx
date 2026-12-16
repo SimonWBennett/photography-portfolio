@@ -7,6 +7,7 @@ import type { ImagePage, ImageOption } from '@/components/image-pagination';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import { useCan } from '@/hooks/use-can';
 import {
     deleteMethod,
     deleteSelected,
@@ -24,7 +25,14 @@ function refreshImages() {
     router.reload({ only: ['images'] });
 }
 
-export default function Index({ images }: { images: ImagePage<Image> }) {
+export default function Index({
+    images,
+    imageChannel,
+}: {
+    imageChannel: string;
+    images: ImagePage<Image>;
+}) {
+    const manage = useCan('images.manage');
     const visibleImages = images.data;
     const currentPage = images.meta.current_page;
     function setPage(page: number) {
@@ -61,14 +69,14 @@ export default function Index({ images }: { images: ImagePage<Image> }) {
     }
 
     const { channel } = useEcho<{ imageSlug: string }>(
-        'admin.images',
+        imageChannel,
         'ImageStatusUpdated',
         ({ imageSlug }) => {
             if (visibleImages.some((image) => image.slug === imageSlug)) {
                 refreshImages();
             }
         },
-        [visibleImages],
+        [visibleImages, imageChannel],
     );
 
     useEffect(() => {
@@ -92,18 +100,24 @@ export default function Index({ images }: { images: ImagePage<Image> }) {
                 <h1 className="text-2xl font-semibold">Photos</h1>
                 <div className="flex flex-1 flex-col items-center justify-center gap-4 py-12 text-center">
                     <h2 className="text-2xl font-semibold">No photos yet</h2>
-                    <p className="max-w-md text-muted-foreground">
-                        Upload your first photo to start building your
-                        portfolio. Your photos will appear here, ready to
-                        preview and manage.
-                    </p>
-                    <Button
-                        asChild
-                        size="lg"
-                        className="cursor-pointer transition-[color,box-shadow] hover:shadow-md"
-                    >
-                        <Link href={upload()}>Add your first photo</Link>
-                    </Button>
+                    {manage && (
+                        <>
+                            <p className="max-w-md text-muted-foreground">
+                                Upload your first photo to start building your
+                                portfolio. Your photos will appear here, ready
+                                to preview and manage.
+                            </p>
+                            <Button
+                                asChild
+                                size="lg"
+                                className="cursor-pointer transition-[color,box-shadow] hover:shadow-md"
+                            >
+                                <Link href={upload()}>
+                                    Add your first photo
+                                </Link>
+                            </Button>
+                        </>
+                    )}
                 </div>
             </div>
         );
@@ -114,78 +128,101 @@ export default function Index({ images }: { images: ImagePage<Image> }) {
             <Head title="Photos" />
             <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
                 <h1 className="text-2xl font-semibold">Photos</h1>
-                <div className="ml-auto flex gap-2">
-                    <Button
-                        asChild
-                        className="w-[150px] cursor-pointer transition-[color,box-shadow] hover:shadow-md"
-                    >
-                        <Link href={upload()}>Add Photo</Link>
-                    </Button>
-                    <ConfirmDeleteButton
-                        className="w-[150px] shrink-0 px-2"
-                        label={
-                            isDeletingSelected
-                                ? 'Deleting…'
-                                : hasSelectedPhotos
-                                  ? `Delete ${selectedPhotoSlugs.length} Photos`
-                                  : 'Delete Selected'
-                        }
-                        title="Delete selected photos?"
-                        description={`You are about to delete ${selectedPhotoSlugs.length} selected ${selectedPhotoSlugs.length === 1 ? 'photo' : 'photos'}.`}
-                        disabled={!hasSelectedPhotos || isDeletingSelected}
-                        onConfirm={removeSelectedPhotos}
-                    />
-                </div>
+                {manage && (
+                    <>
+                        <div className="ml-auto flex gap-2">
+                            <Button
+                                asChild
+                                className="w-[150px] cursor-pointer transition-[color,box-shadow] hover:shadow-md"
+                            >
+                                <Link href={upload()}>Add Photo</Link>
+                            </Button>
+                            <ConfirmDeleteButton
+                                className="w-[150px] shrink-0 px-2"
+                                label={
+                                    isDeletingSelected
+                                        ? 'Deleting…'
+                                        : hasSelectedPhotos
+                                          ? `Delete ${selectedPhotoSlugs.length} Photos`
+                                          : 'Delete Selected'
+                                }
+                                title="Delete selected photos?"
+                                description={`You are about to delete ${selectedPhotoSlugs.length} selected ${selectedPhotoSlugs.length === 1 ? 'photo' : 'photos'}.`}
+                                disabled={
+                                    !hasSelectedPhotos || isDeletingSelected
+                                }
+                                onConfirm={removeSelectedPhotos}
+                            />
+                        </div>
+                    </>
+                )}
             </div>
 
             <div className="overflow-x-auto">
                 <table className="w-full min-w-[720px] table-fixed text-left">
                     <colgroup>
-                        <col className="w-12" />
+                        {manage && (
+                            <>
+                                <col className="w-12" />
+                            </>
+                        )}
                         <col className="w-40" />
                         <col />
                         <col className="w-44" />
-                        <col className="w-48" />
+                        {manage && (
+                            <>
+                                <col className="w-48" />
+                            </>
+                        )}
                     </colgroup>
                     <thead>
                         <tr className="border-b">
-                            <th scope="col" className="w-12 p-3">
-                                <Checkbox
-                                    aria-label="Select all photos on this page"
-                                    disabled={isDeletingSelected}
-                                    checked={
-                                        selectedVisibleCount ===
-                                        visibleImages.length
-                                            ? true
-                                            : selectedVisibleCount > 0
-                                              ? 'indeterminate'
-                                              : false
-                                    }
-                                    onCheckedChange={(checked) => {
-                                        setSelectedPhotoSlugs((selected) =>
-                                            checked === true
-                                                ? [
-                                                      ...new Set([
-                                                          ...selected,
-                                                          ...visibleImages.map(
-                                                              (image) =>
-                                                                  image.slug,
-                                                          ),
-                                                      ]),
-                                                  ]
-                                                : selected.filter(
-                                                      (slug) =>
-                                                          !visibleImages.some(
-                                                              (image) =>
-                                                                  image.slug ===
-                                                                  slug,
-                                                          ),
-                                                  ),
-                                        );
-                                    }}
-                                    className="cursor-pointer border-zinc-600"
-                                />
-                            </th>
+                            {manage && (
+                                <>
+                                    <th scope="col" className="w-12 p-3">
+                                        <Checkbox
+                                            aria-label="Select all photos on this page"
+                                            disabled={isDeletingSelected}
+                                            checked={
+                                                selectedVisibleCount ===
+                                                visibleImages.length
+                                                    ? true
+                                                    : selectedVisibleCount > 0
+                                                      ? 'indeterminate'
+                                                      : false
+                                            }
+                                            onCheckedChange={(checked) => {
+                                                setSelectedPhotoSlugs(
+                                                    (selected) =>
+                                                        checked === true
+                                                            ? [
+                                                                  ...new Set([
+                                                                      ...selected,
+                                                                      ...visibleImages.map(
+                                                                          (
+                                                                              image,
+                                                                          ) =>
+                                                                              image.slug,
+                                                                      ),
+                                                                  ]),
+                                                              ]
+                                                            : selected.filter(
+                                                                  (slug) =>
+                                                                      !visibleImages.some(
+                                                                          (
+                                                                              image,
+                                                                          ) =>
+                                                                              image.slug ===
+                                                                              slug,
+                                                                      ),
+                                                              ),
+                                                );
+                                            }}
+                                            className="cursor-pointer border-zinc-600"
+                                        />
+                                    </th>
+                                </>
+                            )}
                             <th scope="col" className="p-3">
                                 Photo
                             </th>
@@ -195,35 +232,47 @@ export default function Index({ images }: { images: ImagePage<Image> }) {
                             <th scope="col" className="p-3">
                                 Conversion status
                             </th>
-                            <th scope="col" className="p-3">
-                                Actions
-                            </th>
+                            {manage && (
+                                <>
+                                    <th scope="col" className="p-3">
+                                        Actions
+                                    </th>
+                                </>
+                            )}
                         </tr>
                     </thead>
                     <tbody>
                         {visibleImages.map((image) => (
                             <tr key={image.slug} className="border-b">
-                                <td className="p-3">
-                                    <Checkbox
-                                        aria-label={`Select photo: ${image.title}`}
-                                        disabled={isDeletingSelected}
-                                        checked={selectedPhotoSlugs.includes(
-                                            image.slug,
-                                        )}
-                                        onCheckedChange={(checked) => {
-                                            setSelectedPhotoSlugs((selected) =>
-                                                checked === true
-                                                    ? [...selected, image.slug]
-                                                    : selected.filter(
-                                                          (slug) =>
-                                                              slug !==
-                                                              image.slug,
-                                                      ),
-                                            );
-                                        }}
-                                        className="cursor-pointer border-zinc-600"
-                                    />
-                                </td>
+                                {manage && (
+                                    <>
+                                        <td className="p-3">
+                                            <Checkbox
+                                                aria-label={`Select photo: ${image.title}`}
+                                                disabled={isDeletingSelected}
+                                                checked={selectedPhotoSlugs.includes(
+                                                    image.slug,
+                                                )}
+                                                onCheckedChange={(checked) => {
+                                                    setSelectedPhotoSlugs(
+                                                        (selected) =>
+                                                            checked === true
+                                                                ? [
+                                                                      ...selected,
+                                                                      image.slug,
+                                                                  ]
+                                                                : selected.filter(
+                                                                      (slug) =>
+                                                                          slug !==
+                                                                          image.slug,
+                                                                  ),
+                                                    );
+                                                }}
+                                                className="cursor-pointer border-zinc-600"
+                                            />
+                                        </td>
+                                    </>
+                                )}
                                 <td className="w-40 p-3">
                                     {image.thumbnail ? (
                                         <button
@@ -254,50 +303,61 @@ export default function Index({ images }: { images: ImagePage<Image> }) {
                                 <td className="p-3 capitalize">
                                     {image.status}
                                 </td>
-                                <td className="p-3">
-                                    <div className="grid w-fit grid-cols-[1.5fr_1fr] gap-2">
-                                        <Button
-                                            asChild
-                                            size="sm"
-                                            className="cursor-pointer transition-[color,box-shadow] hover:shadow-md"
-                                        >
-                                            <Link href={edit(image.slug)}>
-                                                Edit
-                                            </Link>
-                                        </Button>
-                                        <ConfirmDeleteButton
-                                            label="Delete"
-                                            variant="outline"
-                                            title="Delete photo?"
-                                            description={`You are about to delete “${image.title}”.`}
-                                            size="sm"
-                                            disabled={isDeletingSelected}
-                                            onConfirm={() =>
-                                                router.delete(
-                                                    deleteMethod(image.slug)
-                                                        .url,
-                                                    {
-                                                        data: {
-                                                            page: currentPage,
-                                                        },
-                                                        preserveScroll: true,
-                                                        onSuccess: () =>
-                                                            setSelectedPhotoSlugs(
-                                                                (slugs) =>
-                                                                    slugs.filter(
+                                {manage && (
+                                    <>
+                                        <td className="p-3">
+                                            <div className="grid w-fit grid-cols-[1.5fr_1fr] gap-2">
+                                                <Button
+                                                    asChild
+                                                    size="sm"
+                                                    className="cursor-pointer transition-[color,box-shadow] hover:shadow-md"
+                                                >
+                                                    <Link
+                                                        href={edit(image.slug)}
+                                                    >
+                                                        Edit
+                                                    </Link>
+                                                </Button>
+                                                <ConfirmDeleteButton
+                                                    label="Delete"
+                                                    variant="outline"
+                                                    title="Delete photo?"
+                                                    description={`You are about to delete “${image.title}”.`}
+                                                    size="sm"
+                                                    disabled={
+                                                        isDeletingSelected
+                                                    }
+                                                    onConfirm={() =>
+                                                        router.delete(
+                                                            deleteMethod(
+                                                                image.slug,
+                                                            ).url,
+                                                            {
+                                                                data: {
+                                                                    page: currentPage,
+                                                                },
+                                                                preserveScroll: true,
+                                                                onSuccess: () =>
+                                                                    setSelectedPhotoSlugs(
                                                                         (
-                                                                            slug,
+                                                                            slugs,
                                                                         ) =>
-                                                                            slug !==
-                                                                            image.slug,
+                                                                            slugs.filter(
+                                                                                (
+                                                                                    slug,
+                                                                                ) =>
+                                                                                    slug !==
+                                                                                    image.slug,
+                                                                            ),
                                                                     ),
-                                                            ),
-                                                    },
-                                                )
-                                            }
-                                        />
-                                    </div>
-                                </td>
+                                                            },
+                                                        )
+                                                    }
+                                                />
+                                            </div>
+                                        </td>
+                                    </>
+                                )}
                             </tr>
                         ))}
                     </tbody>

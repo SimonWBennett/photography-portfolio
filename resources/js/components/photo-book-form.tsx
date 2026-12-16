@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { useCan } from '@/hooks/use-can';
 
 export type SlugPreview = { title: string; slug: string };
 
@@ -32,7 +33,7 @@ export default function PhotoBookForm({
     saveMethod = 'post',
 }: {
     heading: string;
-    images: ImagePage;
+    images: ImagePage | null;
     search: string;
     initialCover?: ImageOption | null;
     previewSlug?: SlugPreview;
@@ -41,7 +42,8 @@ export default function PhotoBookForm({
     saveUrl: string;
     saveMethod?: 'post' | 'put';
 }) {
-    const visibleImages = images.data;
+    const canSelectImages = useCan('images.read');
+    const visibleImages = images?.data ?? [];
     const [searchTerm, setSearchTerm] = useState(search);
     const [coverImage, setCoverImage] = useState(initialCover);
 
@@ -242,166 +244,186 @@ export default function PhotoBookForm({
                     </figure>
                 </div>
 
-                <section aria-labelledby="images-heading" className="space-y-2">
-                    <h2 id="images-heading" className="text-lg font-semibold">
-                        Images
-                    </h2>
-                    {imageErrors.map(([field, message]) => (
-                        <InputError key={field} message={message} />
-                    ))}
-                    <div className="flex gap-2">
-                        <Input
-                            type="search"
-                            aria-label="Search images"
-                            placeholder="Search by title"
-                            value={searchTerm}
-                            onChange={(event) =>
-                                setSearchTerm(event.target.value)
-                            }
-                            onKeyDown={(event) => {
-                                if (event.key === 'Enter') {
-                                    event.preventDefault();
-                                    loadPage(1, searchTerm);
-                                }
-                            }}
-                        />
-                        <Button
-                            type="button"
-                            variant="outline"
-                            onClick={() => loadPage(1, searchTerm)}
+                {canSelectImages && images && (
+                    <section
+                        aria-labelledby="images-heading"
+                        className="space-y-2"
+                    >
+                        <h2
+                            id="images-heading"
+                            className="text-lg font-semibold"
                         >
-                            Search
-                        </Button>
-                    </div>
-                    {visibleImages.length > 0 ? (
-                        <>
-                            <p className="text-sm text-muted-foreground">
-                                Include any number of images, then choose one
-                                included image as the cover.
-                            </p>
-                            <div className="overflow-x-auto rounded-md border">
-                                <table
-                                    aria-labelledby="images-heading"
-                                    className="w-full text-sm"
-                                >
-                                    <thead className="bg-muted/50">
-                                        <tr>
-                                            <th
-                                                scope="col"
-                                                className="p-3 text-left"
-                                            >
-                                                Include
-                                            </th>
-                                            <th
-                                                scope="col"
-                                                className="p-3 text-left"
-                                            >
-                                                Image
-                                            </th>
-                                            <th
-                                                scope="col"
-                                                className="p-3 text-left"
-                                            >
-                                                Cover
-                                            </th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {visibleImages.map((image) => {
-                                            const included =
-                                                data.image_slugs.includes(
-                                                    image.slug,
-                                                );
-                                            const preview =
-                                                image.thumbnail ?? image.url;
-
-                                            return (
-                                                <tr
-                                                    key={image.slug}
-                                                    className="border-t"
-                                                >
-                                                    <td className="p-3">
-                                                        <input
-                                                            type="checkbox"
-                                                            name="image_slugs[]"
-                                                            value={image.slug}
-                                                            aria-label={`Include ${image.title}`}
-                                                            checked={included}
-                                                            onChange={(event) =>
-                                                                toggleImage(
-                                                                    image.slug,
-                                                                    event.target
-                                                                        .checked,
-                                                                )
-                                                            }
-                                                        />
-                                                    </td>
-                                                    <th
-                                                        scope="row"
-                                                        className="p-3 text-left font-medium"
-                                                    >
-                                                        <div className="flex items-center gap-3">
-                                                            {preview && (
-                                                                <img
-                                                                    src={
-                                                                        preview
-                                                                    }
-                                                                    alt=""
-                                                                    loading="lazy"
-                                                                    className="size-12 rounded object-cover"
-                                                                />
-                                                            )}
-                                                            {image.title}
-                                                        </div>
-                                                    </th>
-                                                    <td className="p-3">
-                                                        <input
-                                                            type="radio"
-                                                            name="cover_image_slug"
-                                                            value={image.slug}
-                                                            aria-label={`Use ${image.title} as the cover`}
-                                                            aria-invalid={
-                                                                !!errors.cover_image_slug
-                                                            }
-                                                            aria-describedby={
-                                                                errors.cover_image_slug
-                                                                    ? 'cover-image-error'
-                                                                    : undefined
-                                                            }
-                                                            disabled={!included}
-                                                            checked={
-                                                                data.cover_image_slug ===
-                                                                image.slug
-                                                            }
-                                                            onChange={() => {
-                                                                setCoverImage(
-                                                                    image,
-                                                                );
-                                                                setData(
-                                                                    'cover_image_slug',
-                                                                    image.slug,
-                                                                );
-                                                            }}
-                                                        />
-                                                    </td>
-                                                </tr>
-                                            );
-                                        })}
-                                    </tbody>
-                                </table>
-                            </div>
-                            <ImagePagination
-                                meta={images.meta}
-                                setPage={loadPage}
-                                label="Image pagination"
+                            Images
+                        </h2>
+                        {imageErrors.map(([field, message]) => (
+                            <InputError key={field} message={message} />
+                        ))}
+                        <div className="flex gap-2">
+                            <Input
+                                type="search"
+                                aria-label="Search images"
+                                placeholder="Search by title"
+                                value={searchTerm}
+                                onChange={(event) =>
+                                    setSearchTerm(event.target.value)
+                                }
+                                onKeyDown={(event) => {
+                                    if (event.key === 'Enter') {
+                                        event.preventDefault();
+                                        loadPage(1, searchTerm);
+                                    }
+                                }}
                             />
-                        </>
-                    ) : (
-                        <p className="text-sm text-muted-foreground">
-                            No images available.
-                        </p>
-                    )}
-                </section>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => loadPage(1, searchTerm)}
+                            >
+                                Search
+                            </Button>
+                        </div>
+                        {visibleImages.length > 0 ? (
+                            <>
+                                <p className="text-sm text-muted-foreground">
+                                    Include any number of images, then choose
+                                    one included image as the cover.
+                                </p>
+                                <div className="overflow-x-auto rounded-md border">
+                                    <table
+                                        aria-labelledby="images-heading"
+                                        className="w-full text-sm"
+                                    >
+                                        <thead className="bg-muted/50">
+                                            <tr>
+                                                <th
+                                                    scope="col"
+                                                    className="p-3 text-left"
+                                                >
+                                                    Include
+                                                </th>
+                                                <th
+                                                    scope="col"
+                                                    className="p-3 text-left"
+                                                >
+                                                    Image
+                                                </th>
+                                                <th
+                                                    scope="col"
+                                                    className="p-3 text-left"
+                                                >
+                                                    Cover
+                                                </th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {visibleImages.map((image) => {
+                                                const included =
+                                                    data.image_slugs.includes(
+                                                        image.slug,
+                                                    );
+                                                const preview =
+                                                    image.thumbnail ??
+                                                    image.url;
+
+                                                return (
+                                                    <tr
+                                                        key={image.slug}
+                                                        className="border-t"
+                                                    >
+                                                        <td className="p-3">
+                                                            <input
+                                                                type="checkbox"
+                                                                name="image_slugs[]"
+                                                                value={
+                                                                    image.slug
+                                                                }
+                                                                aria-label={`Include ${image.title}`}
+                                                                checked={
+                                                                    included
+                                                                }
+                                                                onChange={(
+                                                                    event,
+                                                                ) =>
+                                                                    toggleImage(
+                                                                        image.slug,
+                                                                        event
+                                                                            .target
+                                                                            .checked,
+                                                                    )
+                                                                }
+                                                            />
+                                                        </td>
+                                                        <th
+                                                            scope="row"
+                                                            className="p-3 text-left font-medium"
+                                                        >
+                                                            <div className="flex items-center gap-3">
+                                                                {preview && (
+                                                                    <img
+                                                                        src={
+                                                                            preview
+                                                                        }
+                                                                        alt=""
+                                                                        loading="lazy"
+                                                                        className="size-12 rounded object-cover"
+                                                                    />
+                                                                )}
+                                                                {image.title}
+                                                            </div>
+                                                        </th>
+                                                        <td className="p-3">
+                                                            <input
+                                                                type="radio"
+                                                                name="cover_image_slug"
+                                                                value={
+                                                                    image.slug
+                                                                }
+                                                                aria-label={`Use ${image.title} as the cover`}
+                                                                aria-invalid={
+                                                                    !!errors.cover_image_slug
+                                                                }
+                                                                aria-describedby={
+                                                                    errors.cover_image_slug
+                                                                        ? 'cover-image-error'
+                                                                        : undefined
+                                                                }
+                                                                disabled={
+                                                                    !included
+                                                                }
+                                                                checked={
+                                                                    data.cover_image_slug ===
+                                                                    image.slug
+                                                                }
+                                                                onChange={() => {
+                                                                    setCoverImage(
+                                                                        image,
+                                                                    );
+                                                                    setData(
+                                                                        'cover_image_slug',
+                                                                        image.slug,
+                                                                    );
+                                                                }}
+                                                            />
+                                                        </td>
+                                                    </tr>
+                                                );
+                                            })}
+                                        </tbody>
+                                    </table>
+                                </div>
+                                <ImagePagination
+                                    meta={images.meta}
+                                    setPage={loadPage}
+                                    label="Image pagination"
+                                />
+                            </>
+                        ) : (
+                            <p className="text-sm text-muted-foreground">
+                                No images available.
+                            </p>
+                        )}
+                    </section>
+                )}
 
                 <Button type="submit" disabled={!canSave}>
                     {processing ? 'Saving…' : 'Save'}

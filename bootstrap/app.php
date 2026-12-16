@@ -19,7 +19,9 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
 
         then: function () {
-            Route::middleware(['web', 'auth', RequireTwoFactorAuthentication::class, AdminMiddleware::class])
+            Route::middleware(['web', 'auth', RequireTwoFactorAuthentication::class])
+                ->prefix('admin')->name('admin.')->group(base_path('routes/settings.php'));
+            Route::middleware(['web', 'auth', RequireTwoFactorAuthentication::class, 'can:access-admin', AdminMiddleware::class])
                 ->prefix('admin')
                 ->name('admin.')
                 ->group(base_path('routes/admin.php'));
@@ -27,7 +29,7 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->prependToPriorityList(SubstituteBindings::class, RequireTwoFactorAuthentication::class);
-        $middleware->redirectUsersTo(fn (): string => route('admin.home'));
+        $middleware->redirectUsersTo(fn (Request $request): string => route($request->user()?->can('access-admin') ? 'admin.home' : 'home'));
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
         $middleware->trimStrings(except: ['body']);
 

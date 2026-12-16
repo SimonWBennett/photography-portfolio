@@ -9,7 +9,6 @@ use Illuminate\Auth\Events\Login;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
-use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
@@ -38,11 +37,11 @@ class FortifyServiceProvider extends ServiceProvider
         Event::listen(Login::class, function (Login $event): void {
             if (! $event->remember && request()->routeIs('login.store', 'two-factor.login.store')) {
                 session()->passwordConfirmed();
+                if ($event->user instanceof User && $event->user->cannot('access-admin')) {
+                    session()->put('url.intended', route($event->user->hasEnabledTwoFactorAuthentication() ? 'home' : 'two-factor.setup'));
+                }
             }
         });
-
-        Gate::define('access-admin', fn (User $user): bool => $user->hasEnabledTwoFactorAuthentication() && session('auth.two_factor_user') === $user->getKey()
-        );
 
         Event::listen([
             TwoFactorAuthenticationConfirmed::class,

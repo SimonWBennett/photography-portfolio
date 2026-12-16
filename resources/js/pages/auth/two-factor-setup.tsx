@@ -1,7 +1,8 @@
 import { Head, Link } from '@inertiajs/react';
 import ManageTwoFactor from '@/components/manage-two-factor';
 import { Button } from '@/components/ui/button';
-import { logout } from '@/routes';
+import { useCan } from '@/hooks/use-can';
+import { logout, home as portfolio } from '@/routes';
 import { home } from '@/routes/admin';
 
 export default function TwoFactorSetup({
@@ -9,6 +10,8 @@ export default function TwoFactorSetup({
 }: {
     twoFactorEnabled: boolean;
 }) {
+    const admin = useCan('access-admin');
+
     return (
         <div className="space-y-6">
             <Head title="Set up two-factor authentication" />
@@ -24,7 +27,11 @@ export default function TwoFactorSetup({
                         continuing.
                     </p>
                     <Button asChild className="w-full">
-                        <Link href={home()}>Continue to admin</Link>
+                        <Link href={admin ? home() : portfolio()}>
+                            {admin
+                                ? 'Continue to admin'
+                                : 'Continue to portfolio'}
+                        </Link>
                     </Button>
                 </>
             )}

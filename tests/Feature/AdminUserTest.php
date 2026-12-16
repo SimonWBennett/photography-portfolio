@@ -12,7 +12,7 @@ it('creates the first administrator only when there are no accounts', function (
         ->expectsQuestion('Confirm password', 'long-test-password')
         ->assertSuccessful();
 
-    expect(User::sole()->email)->toBe('admin@example.com');
+    expect(User::sole()->email)->toBe('admin@example.com')->and(User::sole()->permissions->hex())->toBe('C3FF');
     $this->artisan('app:create-first-admin')->assertFailed();
 });
 
@@ -34,7 +34,7 @@ it('adds an account without replacing the signed-in administrator', function () 
     $newUser = User::whereEmail('new@example.com')->sole();
     expect($newUser->name)->toBe('New Admin')
         ->and(Hash::check('long-test-password', $newUser->password))->toBeTrue()
-        ->and($newUser->two_factor_confirmed_at)->toBeNull();
+        ->and($newUser->two_factor_confirmed_at)->toBeNull()->and($newUser->permissions->hex())->toBe('00');
     $this->assertAuthenticatedAs($admin);
     $this->get(route('admin.home'))->assertOk();
 });

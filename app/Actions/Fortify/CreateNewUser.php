@@ -4,6 +4,7 @@ namespace App\Actions\Fortify;
 
 use App\Concerns\PasswordValidationRules;
 use App\Concerns\ProfileValidationRules;
+use App\Data\NewUserData;
 use App\Models\User;
 use Illuminate\Support\Facades\Validator;
 use Laravel\Fortify\Contracts\CreatesNewUsers;
@@ -24,16 +25,11 @@ class CreateNewUser implements CreatesNewUsers
             'password' => $this->passwordRules(),
         ])->validate();
 
-        return $this->createValidated([
-            'name' => $input['name'],
-            'email' => $input['email'],
-            'password' => $input['password'],
-        ]);
+        return $this->createValidated(new NewUserData($input['name'], $input['email'], $input['password']));
     }
 
-    /** @param array{name: string, email: string, password: string} $input */
-    public function createValidated(array $input): User
+    public function createValidated(NewUserData $input): User
     {
-        return User::create($input);
+        return User::create(['name' => $input->name, 'email' => $input->email, 'password' => $input->password]);
     }
 }

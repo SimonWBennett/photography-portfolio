@@ -10,7 +10,7 @@ abstract class TestCase extends BaseTestCase
 {
     protected function actingAsAdmin(): static
     {
-        $user = User::factory()->withTwoFactor()->create();
+        $user = User::factory()->administrator()->withTwoFactor()->create();
 
         return $this->actingAs($user)->withSession(['auth.two_factor_user' => $user->getKey()]);
     }

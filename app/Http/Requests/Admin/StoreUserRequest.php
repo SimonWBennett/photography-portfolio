@@ -4,6 +4,7 @@ namespace App\Http\Requests\Admin;
 
 use App\Concerns\PasswordValidationRules;
 use App\Concerns\ProfileValidationRules;
+use App\Data\NewUserData;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Str;
 
@@ -18,16 +19,11 @@ class StoreUserRequest extends FormRequest
         }
     }
 
-    /** @return array{name: string, email: string, password: string} */
-    public function userData(): array
+    public function userData(): NewUserData
     {
         $input = $this->safe();
 
-        return [
-            'name' => $input->string('name')->toString(),
-            'email' => $input->string('email')->toString(),
-            'password' => $input->string('password')->toString(),
-        ];
+        return new NewUserData((string) $input->string('name'), (string) $input->string('email'), (string) $input->string('password'));
     }
 
     /** @return array<string, array<mixed>> */
@@ -35,6 +31,7 @@ class StoreUserRequest extends FormRequest
     {
         return [
             ...$this->profileRules(),
+            'permissions' => ['missing'],
             'password' => $this->passwordRules(),
         ];
     }

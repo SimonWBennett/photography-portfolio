@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Admin\PhotoBooks;
 
+use App\Models\PhotoBook;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -9,6 +10,22 @@ use Illuminate\Validation\Validator;
 
 abstract class PhotoBookRequest extends FormRequest
 {
+    public function authorize(): bool
+    {
+        if ($this->user()->can('images.read')) {
+            return true;
+        }
+        $book = $this->route('photoBook');
+        if (! $book instanceof PhotoBook) {
+            return $this->input('image_slugs') === [] && $this->input('cover_image_slug') === null;
+        }
+
+        $selected = $book->images()->pluck('images.slug', 'images.id')->all();
+
+        return $this->input('image_slugs') === array_values($selected)
+            && $this->input('cover_image_slug') === ($selected[$book->cover_image_id] ?? null);
+    }
+
     /** @return array{title: string, description: string, image_slugs: list<string>, cover_image_slug: string|null, published?: bool} */
     public function photoBookData(): array
     {

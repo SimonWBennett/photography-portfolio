@@ -40,6 +40,6 @@ class ProfileUpdateRequest extends FormRequest
      */
     public function rules(): array
     {
-        return $this->profileRules($this->profileUser()->id);
+        return [...$this->profileRules($this->profileUser()->id), 'permissions' => ['missing']];
     }
 }

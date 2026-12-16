@@ -21,7 +21,7 @@ createInertiaApp({
         }
 
         if (name.startsWith('settings/')) {
-            return [AdminLayout, SettingsLayout];
+            return [SiteLayout, SettingsLayout];
         }
 
         return name.startsWith('admin/') ? AdminLayout : SiteLayout;

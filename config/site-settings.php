@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'initialAdminId' => env('INITIAL_ADMIN_ID'),
     // Logo information for the site header
     'logo' => [
         'imagePath' => '/storage/logo.webp',

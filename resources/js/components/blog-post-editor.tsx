@@ -28,12 +28,16 @@ import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { useAppearance } from '@/hooks/use-appearance';
 
+import { useCan } from '@/hooks/use-can';
+function InsertPhoto() {
+    return useCan('images.read') ? <InsertImage /> : null;
+}
 function ImageDialog() {
     const state = useCellValue(imageDialogState$);
     const close = usePublisher(closeImageDialog$);
     const save = usePublisher(saveImage$);
 
-    return state.type === 'inactive' ? null : (
+    return !useCan('images.read') || state.type === 'inactive' ? null : (
         <BlogPostPhotoPicker onClose={close} onSelect={save} />
     );
 }
@@ -61,7 +65,7 @@ const plugins = [
                 <BoldItalicUnderlineToggles options={['Bold', 'Italic']} />
                 <ListsToggle options={['bullet', 'number']} />
                 <CreateLink />
-                <InsertImage />
+                <InsertPhoto />
             </>
         ),
     }),
@@ -72,6 +76,7 @@ export default function BlogPostEditor({
 }: {
     initialMarkdown: string;
 }) {
+    const browseImages = useCan('images.read');
     const editor = useRef<MDXEditorMethods>(null);
     const source = useRef<HTMLTextAreaElement>(null);
     const [choosingPhoto, setChoosingPhoto] = useState(false);
@@ -87,15 +92,17 @@ export default function BlogPostEditor({
                     This post uses formatting the visual editor cannot display.
                     Edit the Markdown directly.
                 </p>
-                <Button
-                    type="button"
-                    variant="outline"
-                    className="justify-self-start"
-                    onClick={() => setChoosingPhoto(true)}
-                >
-                    Insert image
-                </Button>
-                {choosingPhoto && (
+                {browseImages && (
+                    <Button
+                        type="button"
+                        variant="outline"
+                        className="justify-self-start"
+                        onClick={() => setChoosingPhoto(true)}
+                    >
+                        Insert image
+                    </Button>
+                )}
+                {browseImages && choosingPhoto && (
                     <BlogPostPhotoPicker
                         onClose={() => setChoosingPhoto(false)}
                         onSelect={({ src, altText }) => {

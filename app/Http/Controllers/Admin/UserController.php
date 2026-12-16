@@ -3,15 +3,44 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Actions\Fortify\CreateNewUser;
+use App\Actions\Users\GetUsersAction;
+use App\Actions\Users\UpdateUserAction;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\StoreUserRequest;
+use App\Http\Requests\Admin\UpdateUserRequest;
+use App\Http\Resources\UserResource;
+use App\Models\User;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Validation\Rules\Password;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class UserController extends Controller
 {
+    public function index(Request $request, GetUsersAction $list): Response|AnonymousResourceCollection
+    {
+        $users = UserResource::collection($list->handle());
+
+        return $request->expectsJson() ? $users : Inertia::render('admin/users/index', ['users' => $users->resolve($request)]);
+    }
+
+    public function show(Request $request, User $user): Response|UserResource
+    {
+        $resource = new UserResource($user);
+
+        return $request->expectsJson() ? $resource : Inertia::render('admin/users/show', ['account' => $resource->resolve($request), 'editable' => $request->user()->can('update', $user)]);
+    }
+
+    public function update(UpdateUserRequest $request, User $user, UpdateUserAction $update): RedirectResponse
+    {
+        $update->handle($request->user(), $user, $request->userData());
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'User updated.']);
+
+        return to_route('admin.users.show', $user);
+    }
+
     public function create(): Response
     {
         return Inertia::render('admin/users/create', [

@@ -10,6 +10,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\Images\DeleteSelectedImagesRequest;
 use App\Http\Requests\Admin\Images\SaveImageRequest;
 use App\Models\Image;
+use App\Support\ImageChannel;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -19,6 +20,7 @@ class ImageController extends Controller
     public function index(GetImagesAction $getImagesAction): Response
     {
         return Inertia::render('admin/photos/index', [
+            'imageChannel' => Inertia::always(ImageChannel::name()),
             'images' => fn () => $getImagesAction->paginate(),
         ]);
     }

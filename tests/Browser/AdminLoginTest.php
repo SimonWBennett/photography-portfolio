@@ -1,10 +1,11 @@
 <?php
 
+use App\Models\BlogPost;
 use App\Models\User;
 use PragmaRX\Google2FA\Google2FA;
 
 it('enrols an administrator and adds a user from the admin menu', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->administrator()->create();
     $this->artisan('app:build-admin-menu')->assertSuccessful();
 
     $page = visit('/admin')
@@ -40,7 +41,7 @@ it('enrols an administrator and adds a user from the admin menu', function () {
 it('returns to a protected page after completing the login challenge', function () {
     $authenticator = app(Google2FA::class);
     $secret = $authenticator->generateSecretKey();
-    $user = User::factory()->withTwoFactor()->create(['two_factor_secret' => encrypt($secret)]);
+    $user = User::factory()->administrator()->withTwoFactor()->create(['two_factor_secret' => encrypt($secret)]);
 
     visit('/admin/users/create')
         ->type('#email', $user->email)
@@ -51,4 +52,22 @@ it('returns to a protected page after completing the login challenge', function 
         ->click('Continue')
         ->assertVisible('[data-test="add-user-button"]')
         ->assertNoJavaScriptErrors();
+});
+
+it('saves named grants from the permission screen', function () {
+    $this->actingAsAdmin();
+    $member = User::factory()->create();
+    visit(route('admin.permissions.show', $member, absolute: false))
+        ->select('#images', 'read')->select('#blog-posts', 'full')
+        ->click('Save permissions')->assertSee('Permissions updated.')->assertNoJavaScriptErrors();
+    expect($member->fresh()->permissions->hex())->toBe('4C');
+});
+
+it('shows readers their posts without mutation controls', function () {
+    $user = User::factory()->withTwoFactor()->create(['permissions' => '04']);
+    $this->actingAs($user)->withSession(['auth.two_factor_user' => $user->id]);
+    $this->artisan('app:build-admin-menu')->assertSuccessful();
+    $post = BlogPost::factory()->create(['title' => 'Lake at dawn']);
+    visit('/admin/blog-posts')->assertSee($post->title)->assertDontSee('Edit')->assertDontSee('Delete')
+        ->assertDontSee('Create Blog Post')->assertDontSee('Navigation')->click('View')->assertSee('Markdown')->assertNoJavaScriptErrors();
 });

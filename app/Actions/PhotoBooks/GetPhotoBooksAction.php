@@ -7,7 +7,7 @@ use App\Models\PhotoBook;
 
 class GetPhotoBooksAction
 {
-    /** @return list<array{id: int, title: string, description: string, images_count: int, cover_url: string|null, cover_alt: string|null, edit_url: string}> */
+    /** @return list<array{id: int, title: string, description: string, images_count: int, cover_url: string|null, cover_alt: string|null, edit_url: string|null}> */
     public function handle(): array
     {
         $photoBooks = PhotoBook::query()
