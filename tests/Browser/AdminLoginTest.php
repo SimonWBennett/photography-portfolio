@@ -11,12 +11,15 @@ it('enrols an administrator and adds a user from the admin menu', function () {
     $page = visit('/admin')
         ->inDarkMode()
         ->assertDontSee('Sign up')
+        ->assertScript('function() { window.violations = []; document.addEventListener("securitypolicyviolation", e => window.violations.push(e.effectiveDirective)); return true; }')
         ->type('#email', $user->email)
         ->type('#password', 'password')
         ->click('[data-test="login-button"]')
         ->click('Enable 2FA')
         ->assertPresent('[role="dialog"] input[readonly]')
         ->assertVisible('[aria-label="Authenticator QR code"] svg')
+        ->assertScript('history.state.page instanceof ArrayBuffer', true)
+        ->assertScript('function() { window.setupKey = sessionStorage.getItem("historyKey"); return Boolean(window.setupKey); }', true)
         ->assertScript('getComputedStyle(document.querySelector(\'[aria-label="Authenticator QR code"]\')).filter', 'none')
         ->assertScript('getComputedStyle(document.querySelector(\'[aria-label="Authenticator QR code"]\')).backgroundColor', 'rgb(255, 255, 255)');
 
@@ -32,7 +35,10 @@ it('enrols an administrator and adds a user from the admin menu', function () {
         ->type('#password_confirmation', 'long-test-password')
         ->click('[data-test="add-user-button"]')
         ->assertSee('User added.')
+        ->assertScript('window.violations.length', 0)
         ->click('Log out')
+        ->assertScript('Boolean(sessionStorage.getItem("historyKey")) && window.setupKey !== sessionStorage.getItem("historyKey")', true)
+        ->back()->assertPresent('#email')->assertDontSee('User added.')
         ->assertNoJavaScriptErrors();
 
     $this->assertDatabaseHas('users', ['email' => 'new@example.com']);

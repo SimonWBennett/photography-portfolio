@@ -10,6 +10,8 @@ return [
         'altText' => 'Simon Bennett',
     ],
 
+    'markdownImageHosts' => array_map(trim(...), explode(',', (string) env('MARKDOWN_IMAGE_HOSTS'))),
+
     // Image storage path
     'imageStoragePath' => '/storage/public/images/',
 

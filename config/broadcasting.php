@@ -2,6 +2,12 @@
 
 return [
 
+    'browser' => [
+        'host' => env('VITE_REVERB_HOST'),
+        'port' => (int) env('VITE_REVERB_PORT', 443),
+        'scheme' => env('VITE_REVERB_SCHEME', 'https'),
+    ],
+
     /*
     |--------------------------------------------------------------------------
     | Default Broadcaster
