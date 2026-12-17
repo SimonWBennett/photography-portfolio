@@ -40,8 +40,8 @@ it('requires a confirmed authenticator before granting first-time admin access',
     $this->get(route('two-factor.setup'))->assertInertia(fn (Assert $page) => $page
         ->component('auth/two-factor-setup')->where('twoFactorEnabled', false));
     $this->postJson(route('two-factor.enable'))->assertSuccessful();
-    $secret = $this->getJson(route('two-factor.secret-key'))->assertOk()->json('secretKey');
-    $this->getJson(route('two-factor.qr-code'))->assertOk()->assertJsonStructure(['svg']);
+    $secret = $this->getJson(route('two-factor.secret-key'))->assertOk()->assertHeader('Cache-Control', 'no-store, private')->json('secretKey');
+    $this->getJson(route('two-factor.qr-code'))->assertOk()->assertHeader('Cache-Control', 'no-store, private')->assertHeader('Content-Type', 'application/json')->assertJsonStructure(['svg']);
     $this->postJson(route('two-factor.confirm'), ['code' => 'invalid'])->assertInvalid('code');
     $this->postJson(route('admin.users.store'))->assertForbidden();
     $this->getJson(route('admin.profile.edit'))->assertForbidden();
@@ -52,7 +52,7 @@ it('requires a confirmed authenticator before granting first-time admin access',
     ])->assertSuccessful();
 
     $this->get('/admin')->assertOk();
-    $this->getJson(route('two-factor.recovery-codes'))->assertOk()->assertJsonCount(8);
+    $this->getJson(route('two-factor.recovery-codes'))->assertOk()->assertHeader('Cache-Control', 'no-store, private')->assertJsonCount(8);
     $this->deleteJson(route('two-factor.disable'))->assertForbidden();
     $this->postJson(route('two-factor.enable'), ['force' => true])->assertForbidden();
     expect($user->fresh()->hasEnabledTwoFactorAuthentication())->toBeTrue();

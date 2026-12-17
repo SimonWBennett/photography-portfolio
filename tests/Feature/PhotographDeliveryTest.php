@@ -40,7 +40,8 @@ it('keeps masters and previews private and rechecks the same session after revoc
     $manager = User::factory()->administrator()->withTwoFactor()->create();
     $this->post('/login', ['email' => $reader->email, 'password' => 'password']);
     $this->post(route('two-factor.login.store'), ['recovery_code' => 'recovery-code-1']);
-    $this->get($this->original)->assertOk()->assertHeader('Content-Type', 'image/jpeg')->assertHeader('Cache-Control', 'no-store, private');
+    $this->get($this->original)->assertOk()->assertHeader('Content-Type', 'image/jpeg')->assertHeader('Cache-Control', 'no-store, private')
+        ->assertHeader('X-Content-Type-Options', 'nosniff')->assertHeader('X-Frame-Options', 'DENY');
     $this->get($this->preview)->assertOk()->assertHeader('Content-Type', 'image/webp');
     app(UpdatePermissionsAction::class)->handle($manager, $reader, PermissionBitmap::fromHex('00'));
     auth()->forgetGuards();
@@ -69,7 +70,8 @@ it('checks membership including selected covers, every variant and withdrawal', 
     $book->update(['published' => true]);
     foreach (array_keys($this->image::CONVERSIONS) as $name) {
         $this->get(route('photographs.show', [$this->image->id, $name]))->assertOk()
-            ->assertHeader('Content-Type', 'image/webp')->assertHeader('Cache-Control', 'no-store, private');
+            ->assertHeader('Content-Type', 'image/webp')->assertHeader('Cache-Control', 'no-store, private')
+            ->assertHeader('X-Content-Type-Options', 'nosniff')->assertHeader('X-Frame-Options', 'DENY');
     }
     $this->get(route('photographs.show', [$this->image->id, 'original']))->assertNotFound();
     $book->images()->detach();

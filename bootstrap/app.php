@@ -2,6 +2,7 @@
 
 use App\Actions\Users\RecordAuthenticationAction;
 use App\Http\Middleware\AdminMiddleware;
+use App\Http\Middleware\BrowserSecurity;
 use App\Http\Middleware\EnsureActiveAccount;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
@@ -13,6 +14,7 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
+use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
@@ -36,6 +38,9 @@ return Application::configure(basePath: dirname(__DIR__))
         }
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->trustProxies(headers: Request::HEADER_X_FORWARDED_PROTO | Request::HEADER_X_FORWARDED_FOR);
+        $middleware->prepend([TrustProxies::class, BrowserSecurity::class]);
+
         $middleware->appendToPriorityList(StartSession::class, EnsureActiveAccount::class);
         $middleware->prependToPriorityList(SubstituteBindings::class, RequireTwoFactorAuthentication::class);
         $middleware->prependToPriorityList(RequireTwoFactorAuthentication::class, EnsureEmailIsVerified::class);

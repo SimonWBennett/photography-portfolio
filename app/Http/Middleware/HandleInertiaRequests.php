@@ -46,6 +46,15 @@ class HandleInertiaRequests extends Middleware
     {
         $user = $request->user();
 
+        // Web Crypto is unavailable on plain HTTP development domains.
+        Inertia::encryptHistory($request->isSecure() || in_array($request->getHost(), ['localhost', '127.0.0.1', '[::1]'], true));
+
+        // A fresh or invalidated session must not decrypt the previous session's pages.
+        if (! $request->session()->has('history_initialized')) {
+            Inertia::clearHistory();
+            $request->session()->put('history_initialized', true);
+        }
+
         return [
             ...parent::share($request),
             'name' => config('app.name'),
