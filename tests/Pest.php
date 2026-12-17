@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Vite;
 use Tests\TestCase;
 
 /*
@@ -16,6 +17,11 @@ use Tests\TestCase;
 
 pest()->extend(TestCase::class)
     ->use(RefreshDatabase::class)
+    ->beforeEach(function (): void {
+        // Keep test requests on the built assets even while local Vite is running.
+        Vite::useHotFile(storage_path('framework/testing/no-hot'));
+        config(['inertia.ssr.enabled' => false]);
+    })
     ->in('Feature', 'Unit', 'Browser');
 
 /*

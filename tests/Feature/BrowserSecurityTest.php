@@ -13,13 +13,11 @@ beforeEach(function () {
         'app.env' => 'production',
         'app.url' => 'https://portfolio.test',
         'app.debug' => false,
-        'inertia.ssr.enabled' => false,
         'broadcasting.browser' => ['host' => 'updates.example.org', 'port' => 443, 'scheme' => 'https'],
         'site-settings.markdownImageHosts' => [],
         'trustedproxy.proxies' => ['192.0.2.1'],
     ]);
     config(['session' => require config_path('session.php')]);
-    Vite::useHotFile(storage_path('framework/testing/no-hot'));
 });
 
 function assertBrowserPolicy(TestResponse $response): void

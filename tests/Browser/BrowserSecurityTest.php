@@ -3,6 +3,8 @@
 it('loads typed assets and blocks an unauthorised inline script in the portfolio document', function () {
     $page = visit('/')->assertSee('Grinton Smelt Mill')->assertNoJavaScriptErrors()->assertNoConsoleLogs();
 
+    $page->assertScript('Array.from(document.scripts).some(script => script.src.startsWith(location.origin + "/build/"))');
+
     $types = $page->script(<<<'JS'
         async () => Promise.all([
             document.querySelector('script[type=module][src]').src,
