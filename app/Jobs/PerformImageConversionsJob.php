@@ -5,6 +5,7 @@ namespace App\Jobs;
 use App\Enums\ImageStatus;
 use App\Events\ImageStatusUpdated;
 use App\Models\Image;
+use App\Support\PhotographFiles;
 use Spatie\MediaLibrary\Conversions\FileManipulator;
 use Spatie\MediaLibrary\Conversions\Jobs\PerformConversionsJob;
 use Throwable;
@@ -13,10 +14,13 @@ class PerformImageConversionsJob extends PerformConversionsJob
 {
     public function handle(FileManipulator $fileManipulator): bool
     {
-        $image = $this->media->model;
-
-        if (! $image instanceof Image) {
+        if ($this->media->model_type !== (new Image)->getMorphClass()) {
             return parent::handle($fileManipulator);
+        }
+
+        $image = $this->media->model;
+        if (! $image instanceof Image || $this->media->disk !== 'photographs' || $this->media->conversions_disk !== 'photographs') {
+            return false;
         }
 
         if (! $this->transition($image, ImageStatus::PROCESSING)) {
@@ -31,7 +35,7 @@ class PerformImageConversionsJob extends PerformConversionsJob
         }
 
         foreach (array_keys(Image::CONVERSIONS) as $conversion) {
-            if (! $fresh->hasGeneratedConversion($conversion)) {
+            if (! $fresh->hasGeneratedConversion($conversion) || ! PhotographFiles::isCleanWebp($fresh->getPath($conversion))) {
                 throw new \RuntimeException(
                     "Image conversion [{$conversion}] was not generated."
                 );

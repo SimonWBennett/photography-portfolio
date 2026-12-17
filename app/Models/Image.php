@@ -69,6 +69,18 @@ class Image extends Model implements HasMedia
         return $this->belongsToMany(PhotoBook::class);
     }
 
+    /** @return BelongsToMany<BlogPost, $this> */
+    public function blogPosts(): BelongsToMany
+    {
+        return $this->belongsToMany(BlogPost::class);
+    }
+
+    /** @return BelongsToMany<Page, $this> */
+    public function pages(): BelongsToMany
+    {
+        return $this->belongsToMany(Page::class);
+    }
+
     /** @return HasMany<PhotoBook, $this> */
     public function coveredPhotoBooks(): HasMany
     {
@@ -78,6 +90,7 @@ class Image extends Model implements HasMedia
     public function registerMediaCollections(): void
     {
         $this->addMediaCollection('images')
+            ->useDisk('photographs')
             ->acceptsMimeTypes([
                 'image/jpeg',
                 'image/jpg',
@@ -88,7 +101,8 @@ class Image extends Model implements HasMedia
     public function registerMediaConversions(?Media $media = null): void
     {
         foreach (self::CONVERSIONS as $name => $width) {
-            $conversion = $this->addMediaConversion($name)->format('webp');
+            $conversion = $this->addMediaConversion($name)->queued();
+            $conversion->format('webp');
             if ($name === 'thumbnail') {
                 $conversion->fit(Fit::Crop, $width, $width);
             } else {
@@ -99,23 +113,25 @@ class Image extends Model implements HasMedia
 
     public function thumbnailUrl(): ?string
     {
-        $media = $this->getFirstMedia('images');
-        if (! $media) {
-            return null;
-        }
-
-        foreach (array_keys(self::CONVERSIONS) as $name) {
-            if ($media->hasGeneratedConversion($name)) {
-                return $media->getFullUrl($name);
-            }
-        }
-
-        return null;
+        return $this->variantUrl(array_keys(self::CONVERSIONS), true);
     }
 
     public function previewUrl(): ?string
     {
-        return $this->getFirstMedia('images')?->getAvailableFullUrl(['medium', 'large', 'small']);
+        return $this->variantUrl(['medium', 'large', 'small'], true);
+    }
+
+    /** @param list<string> $preferences */
+    public function variantUrl(array $preferences, bool $admin = false): ?string
+    {
+        $media = $this->getFirstMedia('images');
+        foreach ($preferences as $name) {
+            if ($media?->hasGeneratedConversion($name)) {
+                return $admin ? $media->getUrl($name) : route('photographs.show', [$this->id, $name]);
+            }
+        }
+
+        return null;
     }
 
     public function sourceSet(): ?string
@@ -128,7 +144,7 @@ class Image extends Model implements HasMedia
         $sources = [];
         foreach (self::CONVERSIONS as $name => $width) {
             if ($name !== 'thumbnail' && $media->hasGeneratedConversion($name)) {
-                $sources[] = $media->getFullUrl($name).' '.$width.'w';
+                $sources[] = route('photographs.show', [$this->id, $name]).' '.$width.'w';
             }
         }
 

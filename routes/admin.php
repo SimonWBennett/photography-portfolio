@@ -7,9 +7,17 @@ use App\Http\Controllers\Admin\PageController;
 use App\Http\Controllers\Admin\PermissionController;
 use App\Http\Controllers\Admin\PhotoBookController;
 use App\Http\Controllers\Admin\UserController;
+use App\Http\Controllers\PhotographController;
+use App\Models\Image;
 use App\Models\Page;
 use Illuminate\Routing\Route as RouteDefinition;
 use Illuminate\Support\Facades\Route;
+
+Route::get('photographs/{image:id}/{variant}', [PhotographController::class, 'preview'])
+    ->whereNumber('image')
+    ->whereIn('variant', ['original', ...array_keys(Image::CONVERSIONS)])
+    ->can('images.read')
+    ->name('photographs.show');
 
 /** @param array{key:string,label:string,parent:?string,order:int,ability:string} $metadata */
 $menu = static function (RouteDefinition $route, array $metadata): void {

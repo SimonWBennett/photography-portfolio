@@ -13,14 +13,14 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 beforeEach(function () {
     Queue::fake();
-    Storage::fake('public');
+    Storage::fake('photographs');
     Storage::fake('local');
     $this->upload = app(ImageUploadAction::class);
 });
 
 it('rolls back failed attachment even after the new file has been written', function (bool $replace) {
     $old = $replace ? $this->upload->stageImageFile(UploadedFile::fake()->image('old.jpg'), 'Original', caption: 'Keep me') : null;
-    $files = Storage::disk('public')->allFiles();
+    $files = Storage::disk('photographs')->allFiles();
     Event::listen(MediaHasBeenAddedEvent::class, function () {
         throw new RuntimeException('private failure');
     });
@@ -30,7 +30,7 @@ it('rolls back failed attachment even after the new file has been written', func
     } catch (ValidationException $e) {
         expect($e->errors()['image'])->toBe(['Unable to save the image. Please try again.']);
     }
-    expect(Storage::disk('public')->allFiles())->toBe($files)
+    expect(Storage::disk('photographs')->allFiles())->toBe($files)
         ->and(Storage::disk('local')->allFiles())->toBe([])
         ->and(Image::count())->toBe((int) $replace)
         ->and(Media::count())->toBe((int) $replace);
@@ -40,9 +40,9 @@ it('rolls back failed attachment even after the new file has been written', func
 })->with([false, true]);
 
 it('does not persist a photo on storage write failure', function () {
-    $disk = Mockery::mock(Storage::disk('public'))->makePartial();
+    $disk = Mockery::mock(Storage::disk('photographs'))->makePartial();
     $disk->shouldReceive('put')->once()->andReturn(false);
-    Storage::set('public', $disk);
+    Storage::set('photographs', $disk);
     expect(fn () => $this->upload->stageImageFile(UploadedFile::fake()->image('new.jpg'), 'New'))->toThrow(ValidationException::class);
     expect(Image::count())->toBe(0)->and(Media::count())->toBe(0);
     Queue::assertNothingPushed();
@@ -53,7 +53,7 @@ it('does not attach media if database persistence fails', function () {
         throw new RuntimeException('private error');
     });
     expect(fn () => $this->upload->stageImageFile(UploadedFile::fake()->image('new.jpg'), 'New'))->toThrow(ValidationException::class);
-    expect(Image::count())->toBe(0)->and(Storage::disk('public')->allFiles())->toBe([]);
+    expect(Image::count())->toBe(0)->and(Storage::disk('photographs')->allFiles())->toBe([]);
     Queue::assertNothingPushed();
 });
 
@@ -61,7 +61,7 @@ it('rejects corrupt uploads and duplicate slugs without writing files', function
     Image::create(['title' => 'New', 'filename' => 'new.jpg']);
     expect(fn () => $this->upload->stageImageFile(UploadedFile::fake()->createWithContent('bad.jpg', 'abc'), 'Bad'))->toThrow(ValidationException::class);
     expect(fn () => $this->upload->stageImageFile(UploadedFile::fake()->image('new.jpg'), 'New!'))->toThrow(ValidationException::class, 'An image already uses the slug generated from this title.');
-    expect(Image::count())->toBe(1)->and(Storage::disk('public')->allFiles())->toBe([]);
+    expect(Image::count())->toBe(1)->and(Storage::disk('photographs')->allFiles())->toBe([]);
 });
 
 it('records dimensions and schedules conversions after commit', function () {

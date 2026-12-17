@@ -19,7 +19,7 @@ class SavePageAction
         ]);
 
         try {
-            $page->save();
+            $page->saveEditorialContent();
         } catch (UniqueConstraintViolationException) {
             throw ValidationException::withMessages(['slug' => 'The slug has already been taken.']);
         }

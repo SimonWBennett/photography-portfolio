@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Concerns\ReferencesImages;
 use Database\Factories\PageFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
@@ -16,6 +17,7 @@ class Page extends Model
     /** @use HasFactory<PageFactory> */
     use HasFactory;
 
+    use ReferencesImages;
     use SoftDeletes;
 
     /** @param Builder<Page> $query */

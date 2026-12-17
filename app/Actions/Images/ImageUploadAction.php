@@ -5,6 +5,7 @@ namespace App\Actions\Images;
 use App\Enums\ImageStatus;
 use App\Events\ImageStatusUpdated;
 use App\Models\Image;
+use App\Support\PhotographFiles;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Arr;
@@ -25,8 +26,8 @@ final class ImageUploadAction
         ?Image $image = null,
     ): Image {
         $path = $uploadedFile->getPathname();
-        $dimensions = $uploadedFile->isValid() && is_file($path) && is_readable($path) ? @getimagesize($path) : false;
-        if (! $dimensions || $dimensions[2] !== IMAGETYPE_JPEG) {
+        $dimensions = $uploadedFile->isValid() && is_file($path) && is_readable($path) ? PhotographFiles::jpegDimensions($path) : null;
+        if (! $dimensions) {
             throw ValidationException::withMessages(['image' => 'Choose a readable JPEG image.']);
         }
 
@@ -63,8 +64,8 @@ final class ImageUploadAction
                 try {
                     $media = $record->addMedia($uploadedFile)
                         ->usingFileName($record->filename)
-                        ->withCustomProperties(['width' => $dimensions[0], 'height' => $dimensions[1]])
-                        ->toMediaCollection('images', 'public');
+                        ->withCustomProperties($dimensions)
+                        ->toMediaCollection('images', 'photographs');
                 } finally {
                     // FileAdder inserts the media row before copying the file or dispatching events.
                     $candidate = $media ?? $record->media()->where('file_name', $record->filename)->first();

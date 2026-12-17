@@ -11,6 +11,7 @@ use App\Models\User;
 use Illuminate\Broadcasting\Broadcasters\PusherBroadcaster;
 use Illuminate\Support\Facades\Broadcast;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 use Pusher\Pusher;
 use Spatie\MediaLibrary\Conversions\ConversionCollection;
@@ -18,6 +19,7 @@ use Spatie\MediaLibrary\Conversions\FileManipulator;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 beforeEach(function () {
+    Storage::fake('photographs');
     $pusher = $this->pusher = Mockery::mock(Pusher::class);
     Broadcast::extend('reverb', static fn () => new PusherBroadcaster($pusher));
 
@@ -31,8 +33,8 @@ beforeEach(function () {
         'name' => 'photo',
         'file_name' => 'photo.jpg',
         'mime_type' => 'image/jpeg',
-        'disk' => 'public',
-        'conversions_disk' => 'public',
+        'disk' => 'photographs',
+        'conversions_disk' => 'photographs',
         'size' => 100,
         'manipulations' => [],
         'custom_properties' => [],
@@ -50,6 +52,9 @@ it('broadcasts processing and completion after all conversions are generated', f
             expect($this->image->fresh()->status)->toBe(ImageStatus::PROCESSING);
 
             foreach (['thumbnail', 'large', 'medium', 'small'] as $conversion) {
+                $path = $media->getPathRelativeToRoot($conversion);
+                Storage::disk('photographs')->makeDirectory(dirname($path));
+                imagewebp(imagecreatetruecolor(10, 10), $media->getPath($conversion));
                 $media->markAsConversionGenerated($conversion);
             }
 
@@ -123,7 +128,7 @@ it('serves the thumbnail webp URL only once that conversion is generated', funct
     $this->actingAsAdmin()->get(route('admin.photos.index'))
         ->assertInertia(fn (Assert $page) => $page->component('admin/photos/index')
             ->where('images.data.0.thumbnail', null)
-            ->where('images.data.0.url', $this->media->getFullUrl())
+            ->where('images.data.0.url', null)
             ->where('images.data.0.alt_text', null)
             ->where('images.data.0.status', 'staged'));
 
@@ -132,8 +137,8 @@ it('serves the thumbnail webp URL only once that conversion is generated', funct
 
     $this->get(route('admin.photos.index'))
         ->assertInertia(fn (Assert $page) => $page->component('admin/photos/index')
-            ->where('images.data.0.thumbnail', $this->media->getFullUrl('thumbnail'))
-            ->where('images.data.0.url', $this->media->getFullUrl())
+            ->where('images.data.0.thumbnail', $this->media->getUrl('thumbnail'))
+            ->where('images.data.0.url', null)
             ->where('images.data.0.status', 'complete'));
 });
 
@@ -182,7 +187,7 @@ it('registers all required conversions and prefers the medium preview', function
     $names = ConversionCollection::createForMedia($this->media)->map(fn ($conversion) => $conversion->getName())->all();
     expect($names)->toEqualCanonicalizing(['thumbnail', 'large', 'medium', 'small']);
     $this->media->markAsConversionGenerated('medium');
-    $this->actingAsAdmin()->get('/admin/photos')->assertInertia(fn (Assert $p) => $p->where('images.data.0.url', $this->media->getFullUrl('medium')));
+    $this->actingAsAdmin()->get('/admin/photos')->assertInertia(fn (Assert $p) => $p->where('images.data.0.url', $this->media->getUrl('medium')));
 });
 
 it('blocks stale image subscriptions and signs the new generation for remaining readers', function () {
