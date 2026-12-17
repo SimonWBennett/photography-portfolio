@@ -26,6 +26,7 @@ type ExistingImage = {
     alt_text: string | null;
     caption: string | null;
     url: string | null;
+    original_url: string | null;
     exif: Record<string, unknown> | null;
 };
 
@@ -172,6 +173,11 @@ function EditForm({ image }: { image: ExistingImage }) {
         <div className="p-6">
             <Head title="Edit photo" />
             <h1 className="mb-6 text-2xl font-semibold">Edit photo</h1>
+            {image.original_url && (
+                <a className="underline" href={image.original_url} download>
+                    Download original JPEG
+                </a>
+            )}
             <form onSubmit={submit} className="space-y-6">
                 <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
                     <div className="min-w-0 space-y-6 lg:contents lg:space-y-0">

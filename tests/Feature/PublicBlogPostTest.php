@@ -8,13 +8,13 @@ use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 
 it('uses the small WebP for library images once available and leaves links and external images intact', function () {
-    Storage::fake('public', ['url' => config('filesystems.disks.public.url')]);
+    Storage::fake('photographs');
     Queue::fake();
     $image = Image::create(['title' => 'Swaledale', 'filename' => 'dale.jpg']);
-    $media = $image->addMedia(UploadedFile::fake()->image('dale.jpg'))->toMediaCollection('images', 'public');
+    $media = $image->addMedia(UploadedFile::fake()->image('dale.jpg'))->toMediaCollection('images', 'photographs');
     $media->markAsConversionGenerated('medium');
-    $preview = $media->getFullUrl('medium');
-    $original = $media->getUrl();
+    $preview = route('photographs.show', [$image->id, 'medium']);
+    $original = '/storage/'.$media->getPathRelativeToRoot();
     $external = 'https://example.com'.$original;
     $post = BlogPost::factory()->create([
         'published_at' => now()->subDay(),
@@ -26,13 +26,13 @@ it('uses the small WebP for library images once available and leaves links and e
             ->where('bodyHtml', fn (string $html): bool => str_contains($html, 'src="'.$preview.'"')));
 
     $media->markAsConversionGenerated('small');
-    $small = $media->getFullUrl('small');
+    $small = route('photographs.show', [$image->id, 'small']);
 
     $this->get(route('blog.show', $post))
         ->assertInertia(fn (Assert $page) => $page
-            ->where('bodyHtml', function (string $html) use ($small, $external, $preview): bool {
+            ->where('bodyHtml', function (string $html) use ($small, $external): bool {
                 expect(substr_count($html, 'src="'.$small.'"'))->toBe(2);
-                expect($html)->toContain('-small.webp', 'alt="Hills"', 'href="'.$preview.'"', 'src="'.$external.'"');
+                expect($html)->toContain('/small', 'alt="Hills"', 'href="'.$small.'"', 'src="'.$external.'"');
 
                 return true;
             }));

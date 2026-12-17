@@ -23,7 +23,7 @@ it('requires authentication for every admin route including writes', function ()
             continue;
         }
 
-        $uri = preg_replace('/\{[^}]+\}/', '1', $route->uri());
+        $uri = preg_replace('/\{[^}]+\}/', '1', str_replace('{variant}', 'original', $route->uri()));
         foreach (array_diff($route->methods(), ['HEAD', 'OPTIONS']) as $method) {
             $this->json($method, '/'.$uri)->assertUnauthorized();
         }

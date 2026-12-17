@@ -26,7 +26,7 @@ class PhotoBookController extends Controller
                     'slug' => $book->slug,
                     'title' => $book->title,
                     'description' => $book->description,
-                    'cover_url' => $cover?->previewUrl(),
+                    'cover_url' => $cover?->variantUrl(['medium', 'large', 'small']),
                     'cover_srcset' => $cover?->sourceSet(),
                     'cover_alt' => $cover?->alt_text ?: $cover?->title,
                 ];
@@ -53,15 +53,14 @@ class PhotoBookController extends Controller
 
             $isCover = $image->id === $photoBook->cover_image_id;
 
-            $lightboxUrl = $media->getAvailableFullUrl(['large', 'medium', 'small']);
+            $lightboxUrl = $image->variantUrl(['large', 'medium', 'small']) ?? asset('unavailable.svg');
             $photo = [
                 'slug' => $image->slug,
-                'url' => $isCover ? $lightboxUrl : $media->getAvailableFullUrl(['small', 'medium', 'large']),
+                'url' => $isCover ? $lightboxUrl : $image->variantUrl(['small', 'medium', 'large']) ?? $lightboxUrl,
                 'srcset' => $image->sourceSet(),
                 'width' => $media->getCustomProperty('width'),
                 'height' => $media->getCustomProperty('height'),
                 'lightbox_url' => $lightboxUrl,
-                'original_url' => $media->getFullUrl(),
                 'alt' => $image->alt_text ?: $image->title,
                 'caption' => $image->caption,
             ];

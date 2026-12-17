@@ -50,7 +50,7 @@ it('loads the edit screen with existing image data', function () {
         'name' => 'photo',
         'file_name' => 'photo.jpg',
         'mime_type' => 'image/jpeg',
-        'disk' => 'public',
+        'disk' => 'photographs',
         'size' => 100,
         'manipulations' => [],
         'custom_properties' => [],
@@ -67,7 +67,7 @@ it('loads the edit screen with existing image data', function () {
             ->where('image.title', 'Sunset')
             ->where('image.alt_text', 'Sunset over the sea')
             ->where('image.caption', 'An evening by the coast')
-            ->where('image.url', $media->getFullUrl()));
+            ->where('image.url', null)->where('image.original_url', $media->getFullUrl()));
 });
 
 it('soft deletes an image and excludes it from the index', function () {
@@ -124,10 +124,10 @@ it('requires authentication to edit or delete images', function () {
 });
 
 it('saves metadata without requiring or replacing the photo', function () {
-    Storage::fake('public');
+    Storage::fake('photographs');
     Queue::fake();
     $media = $this->image->addMedia(UploadedFile::fake()->image('original.jpg'))
-        ->toMediaCollection('images', 'public');
+        ->toMediaCollection('images', 'photographs');
     $this->image->update(['status' => ImageStatus::COMPLETE]);
 
     $oldEditUrl = route('admin.photos.edit', $this->image);
@@ -146,7 +146,7 @@ it('saves metadata without requiring or replacing the photo', function () {
         ->and($image->filename)->toBe('photo.jpg')
         ->and($image->status)->toBe(ImageStatus::COMPLETE)
         ->and($image->getFirstMedia('images')->id)->toBe($media->id);
-    Storage::disk('public')->assertExists($media->getPathRelativeToRoot());
+    Storage::disk('photographs')->assertExists($media->getPathRelativeToRoot());
     expect(Image::count())->toBe(1);
 
     $this->get($oldEditUrl)->assertNotFound();
@@ -155,10 +155,10 @@ it('saves metadata without requiring or replacing the photo', function () {
 
 it('replaces the photo on the existing record using a spoofed put request', function () {
     Storage::fake('local');
-    Storage::fake('public');
+    Storage::fake('photographs');
     Queue::fake();
     $media = $this->image->addMedia(UploadedFile::fake()->image('original.jpg'))
-        ->toMediaCollection('images', 'public');
+        ->toMediaCollection('images', 'photographs');
     $this->image->update(['status' => ImageStatus::COMPLETE]);
 
     $this->actingAsAdmin()
@@ -181,8 +181,8 @@ it('replaces the photo on the existing record using a spoofed put request', func
         ->and($image->status)->toBe(ImageStatus::STAGED)
         ->and($image->media)->toHaveCount(1)
         ->and($replacement->id)->not->toBe($media->id);
-    Storage::disk('public')->assertExists($replacement->getPathRelativeToRoot());
-    Storage::disk('public')->assertMissing($media->getPathRelativeToRoot());
+    Storage::disk('photographs')->assertExists($replacement->getPathRelativeToRoot());
+    Storage::disk('photographs')->assertMissing($media->getPathRelativeToRoot());
 });
 
 it('rejects invalid edits without changing the image', function (array $values, string $field) {
@@ -201,7 +201,7 @@ it('rejects invalid edits without changing the image', function (array $values, 
 
 it('uses the photobook slug rules on uploads and edits', function () {
     Storage::fake('local');
-    Storage::fake('public');
+    Storage::fake('photographs');
     Queue::fake();
 
     $this->actingAsAdmin()
@@ -250,10 +250,10 @@ it('requires authentication and an existing active image to save edits', functio
 });
 
 it('soft deletes only the selected images and keeps their media', function () {
-    Storage::fake('public');
+    Storage::fake('photographs');
     Queue::fake();
     $media = $this->image->addMedia(UploadedFile::fake()->image('photo.jpg'))
-        ->toMediaCollection('images', 'public');
+        ->toMediaCollection('images', 'photographs');
     $selected = Image::create(['filename' => 'selected.jpg', 'title' => 'Selected']);
     $unselected = Image::create(['filename' => 'unselected.jpg', 'title' => 'Unselected']);
 
@@ -266,7 +266,7 @@ it('soft deletes only the selected images and keeps their media', function () {
     $this->assertSoftDeleted('images', ['id' => $selected->id]);
     $this->assertNotSoftDeleted('images', ['id' => $unselected->id]);
     $this->assertDatabaseHas('media', ['id' => $media->id]);
-    Storage::disk('public')->assertExists($media->getPathRelativeToRoot());
+    Storage::disk('photographs')->assertExists($media->getPathRelativeToRoot());
 
     $this->get(route('admin.photos.index'))
         ->assertInertia(fn (Assert $page) => $page
@@ -298,7 +298,7 @@ it('requires authentication to delete selected images', function () {
 
 it('accepts JPEG uploads', function (string $filename) {
     Storage::fake('local');
-    Storage::fake('public');
+    Storage::fake('photographs');
     Queue::fake();
 
     $this->actingAsAdmin()
@@ -321,7 +321,7 @@ it('accepts JPEG uploads', function (string $filename) {
 
 it('accepts JPEG uploads and replacements up to 25 MB', function () {
     Storage::fake('local');
-    Storage::fake('public');
+    Storage::fake('photographs');
     Queue::fake();
 
     // Use real file bytes so Media Library's size check is exercised too.
@@ -375,7 +375,7 @@ it('rejects PNG uploads even when renamed as JPEG', function (bool $rename) {
 
 it('accepts JPEG uploads and replacements declared as image/jpg', function () {
     Storage::fake('local');
-    Storage::fake('public');
+    Storage::fake('photographs');
     Queue::fake();
     $jpeg = UploadedFile::fake()->image('photo.jpg');
     $file = new UploadedFile($jpeg->getPathname(), 'photo.jpg', 'image/jpg', null, true);
@@ -397,7 +397,7 @@ it('accepts JPEG uploads and replacements declared as image/jpg', function () {
 });
 
 it('writes every required WebP and broadcasts completion with the sync queue', function () {
-    Storage::fake('public');
+    Storage::fake('photographs');
     Event::fake([ImageStatusUpdated::class]);
     config(['media-library.queue_connection_name' => 'sync']);
     $image = app(ImageUploadAction::class)->stageImageFile(UploadedFile::fake()->image('wide.jpg', 2000, 1000), 'Wide');
@@ -412,7 +412,7 @@ it('writes every required WebP and broadcasts completion with the sync queue', f
 });
 
 it('keeps the committed upload and reports failure if the queue cannot start', function () {
-    Storage::fake('public');
+    Storage::fake('photographs');
     config(['media-library.queue_connection_name' => 'database']);
     Event::fake([ImageStatusUpdated::class]);
     Event::listen(JobQueueing::class, function () {
@@ -421,5 +421,5 @@ it('keeps the committed upload and reports failure if the queue cannot start', f
     $image = app(ImageUploadAction::class)->stageImageFile(UploadedFile::fake()->image('saved.jpg'), 'Saved');
     expect($image->fresh()->status)->toBe(ImageStatus::FAILED);
     Event::assertDispatched(ImageStatusUpdated::class, fn ($event) => $event->status === ImageStatus::FAILED);
-    Storage::disk('public')->assertExists($image->getFirstMedia('images')->getPathRelativeToRoot());
+    Storage::disk('photographs')->assertExists($image->getFirstMedia('images')->getPathRelativeToRoot());
 });

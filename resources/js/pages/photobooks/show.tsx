@@ -6,7 +6,6 @@ import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 type Photo = {
     slug: string;
     url: string;
-    original_url: string;
     lightbox_url: string;
     srcset: string | null;
     width: number | null;
@@ -206,9 +205,9 @@ export default function Show({
                         {selectedPhoto && (
                             <a
                                 className="text-sm underline"
-                                href={selectedPhoto.original_url}
+                                href={selectedPhoto.lightbox_url}
                             >
-                                Original JPEG
+                                Open preview
                             </a>
                         )}
                         <span

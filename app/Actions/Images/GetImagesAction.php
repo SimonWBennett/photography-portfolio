@@ -39,7 +39,7 @@ final class GetImagesAction
     }
 
     /**
-     * @return array{slug: string, title: string, alt_text: string|null, caption: string|null, url: string|null, exif: array<array-key, mixed>|null}
+     * @return array{slug: string, title: string, alt_text: string|null, caption: string|null, url: string|null, original_url: string|null, exif: array<array-key, mixed>|null}
      */
     public function getImageForEdit(Image $image): array
     {

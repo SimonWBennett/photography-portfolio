@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 
 it('shows the selected cover and the remaining attached photographs to guests', function () {
-    Storage::fake('public', ['url' => config('filesystems.disks.public.url')]);
+    Storage::fake('photographs');
     Queue::fake();
 
     $first = Image::create(['filename' => 'first.jpg', 'title' => 'First']);
@@ -23,7 +23,7 @@ it('shows the selected cover and the remaining attached photographs to guests', 
     $unattached = Image::create(['filename' => 'unattached.jpg', 'title' => 'Unattached']);
 
     foreach ([$first, $cover, $last, $deleted, $unattached] as $image) {
-        $image->addMedia(UploadedFile::fake()->image($image->filename))->toMediaCollection('images', 'public');
+        $image->addMedia(UploadedFile::fake()->image($image->filename))->toMediaCollection('images', 'photographs');
     }
 
     $firstMedia = $first->getFirstMedia('images');
@@ -48,7 +48,7 @@ it('shows the selected cover and the remaining attached photographs to guests', 
             ->where('photoBooks.0.slug', $photoBook->slug)
             ->where('photoBooks.0.title', $photoBook->title)
             ->where('photoBooks.0.description', $photoBook->description)
-            ->where('photoBooks.0.cover_url', $cover->getFirstMedia('images')->getFullUrl())
+            ->where('photoBooks.0.cover_url', null)
             ->where('photoBooks.0.cover_alt', $cover->alt_text)
             ->missing('photoBooks.0.id'));
 
@@ -59,13 +59,13 @@ it('shows the selected cover and the remaining attached photographs to guests', 
             ->where('description', $photoBook->description)
             ->has('images', 2)
             ->where('cover.slug', $cover->slug)
-            ->where('cover.url', $cover->getFirstMedia('images')->getFullUrl())
-            ->where('cover.original_url', $cover->getFirstMedia('images')->getFullUrl())
+            ->where('cover.url', asset('unavailable.svg'))
+            ->missing('cover.original_url')
             ->where('cover.alt', $cover->alt_text)
             ->where('cover.caption', $cover->caption)
             ->where('images.0.slug', $first->slug)
-            ->where('images.0.url', $firstMedia->getFullUrl('medium'))
-            ->where('images.0.original_url', $firstMedia->getFullUrl())
+            ->where('images.0.url', route('photographs.show', [$first->id, 'medium']))
+            ->missing('images.0.original_url')
             ->where('images.0.alt', $first->title)
             ->where('images.1.slug', $last->slug)
             ->missing('images.0.id'));
@@ -74,11 +74,11 @@ it('shows the selected cover and the remaining attached photographs to guests', 
     $firstMedia->markAsConversionGenerated('small');
     $this->get('https://portfolio.test/photo-book/coast-and-country')->assertInertia(fn (Assert $page) => $page
         ->where('images.0.srcset', fn (string $srcset) => collect(explode(', ', $srcset))
-            ->every(fn (string $source) => str_starts_with($source, 'https://portfolio.test/storage/')))
-        ->where('images.0.url', $firstMedia->getFullUrl('small'))
-        ->where('images.0.lightbox_url', $firstMedia->getFullUrl('large'))
-        ->where('images.0.srcset', $firstMedia->getFullUrl('small').' 640w, '.$firstMedia->getFullUrl('medium').' 1280w, '.$firstMedia->getFullUrl('large').' 1920w')
-        ->where('images.1.lightbox_url', $last->getFirstMedia('images')->getFullUrl()));
+            ->every(fn (string $source) => str_starts_with($source, 'https://portfolio.test/photographs/')))
+        ->where('images.0.url', route('photographs.show', [$first->id, 'small']))
+        ->where('images.0.lightbox_url', route('photographs.show', [$first->id, 'large']))
+        ->where('images.0.srcset', route('photographs.show', [$first->id, 'small']).' 640w, '.route('photographs.show', [$first->id, 'medium']).' 1280w, '.route('photographs.show', [$first->id, 'large']).' 1920w')
+        ->where('images.1.lightbox_url', asset('unavailable.svg')));
 
     $photoBook->update(['cover_image_id' => $missing->id]);
     $this->get('/photo-books')->assertInertia(fn (Assert $page) => $page

@@ -3,10 +3,17 @@
 use App\Http\Controllers\BlogPostController;
 use App\Http\Controllers\PageController;
 use App\Http\Controllers\PhotoBookController;
+use App\Http\Controllers\PhotographController;
 use App\Http\Controllers\Settings\SecurityController;
 use App\Http\Middleware\RequireTwoFactorAuthentication;
+use App\Models\Image;
 use App\Support\PageSlugs;
 use Illuminate\Support\Facades\Route;
+
+Route::get('photographs/{image:id}/{variant}', [PhotographController::class, 'show'])
+    ->whereNumber('image')
+    ->whereIn('variant', array_keys(Image::CONVERSIONS))
+    ->name('photographs.show');
 
 Route::inertia('/', 'home')->name('home');
 

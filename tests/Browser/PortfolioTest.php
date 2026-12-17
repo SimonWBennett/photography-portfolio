@@ -3,7 +3,6 @@
 use App\Models\Image;
 use App\Models\PhotoBook;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 
 it('keeps selected photos while paging through the library', function () {
@@ -38,22 +37,20 @@ it('preserves a cover and included images across searches and shows the persiste
 });
 
 it('keeps focus on the gallery opener and browses large conversions', function () {
-    Queue::fake();
-    Storage::fake('public');
+    config(['media-library.queue_connection_name' => 'sync']);
+    Storage::fake('photographs');
     $book = PhotoBook::create(['title' => 'Coast', 'description' => 'Cliffs', 'slug' => 'coast', 'published' => true]);
     foreach (['Sunrise', 'Sunset'] as $title) {
         $image = Image::create(['title' => $title, 'filename' => $title.'.jpg']);
-        $media = $image->addMedia(UploadedFile::fake()->image($image->filename))->toMediaCollection('images', 'public');
-        foreach (['small', 'medium', 'large'] as $name) {
-            $media->markAsConversionGenerated($name);
-        }
+        $media = $image->addMedia(UploadedFile::fake()->image($image->filename))->toMediaCollection('images', 'photographs');
+        expect($media->fresh()->hasGeneratedConversion('large'))->toBeTrue();
         $book->images()->attach($image);
     }
     $book->update(['cover_image_id' => $image->id]);
     $opener = '[aria-label="View photo: Sunrise"]';
     visit('/photo-book/coast')->assertAttribute('[aria-label="View photo: Sunset"] img', 'fetchpriority', 'high')
-        ->assertAttributeContains($opener.' img', 'src', '-small.webp')
-        ->click($opener)->assertAttributeContains('[role="dialog"] img', 'src', '-large.webp')
+        ->assertAttributeContains($opener.' img', 'src', '/small')
+        ->click($opener)->assertAttributeContains('[role="dialog"] img', 'src', '/large')
         ->keys('[aria-label="Next photo"]', 'ArrowRight')->assertAttribute('[role="dialog"] img', 'alt', 'Sunset')
         ->keys('[aria-label="Previous photo"]', 'ArrowLeft')->assertAttribute('[role="dialog"] img', 'alt', 'Sunrise')
         ->keys('[aria-label="Previous photo"]', 'Escape')->assertFocused($opener);

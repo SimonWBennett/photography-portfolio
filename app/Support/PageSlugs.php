@@ -24,7 +24,7 @@ final class PageSlugs
     private function loadRoutes(): void
     {
         foreach ($this->router->getRoutes()->getRoutes() as $route) {
-            if ($route->isFallback) {
+            if ($route->isFallback || $route->named('photographs.show')) {
                 continue;
             }
 

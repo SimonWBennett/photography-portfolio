@@ -77,7 +77,7 @@ it('ignores covers outside the book and excludes soft-deleted images from both r
         ->and($list->handle()[0]['images_count'])->toBe(0);
 });
 
-it('uses the original cover URL until a thumbnail is available', function () {
+it('withholds the cover URL until a thumbnail is available', function () {
     $cover = Image::create(['filename' => 'cover.jpg', 'title' => 'Cover title']);
     $book = PhotoBook::create([
         'title' => 'Album', 'slug' => 'album', 'description' => 'Description', 'cover_image_id' => $cover->id,
@@ -88,8 +88,8 @@ it('uses the original cover URL until a thumbnail is available', function () {
         'name' => 'cover',
         'file_name' => 'cover.jpg',
         'mime_type' => 'image/jpeg',
-        'disk' => 'public',
-        'conversions_disk' => 'public',
+        'disk' => 'photographs',
+        'conversions_disk' => 'photographs',
         'size' => 100,
         'manipulations' => [],
         'custom_properties' => [],
@@ -98,8 +98,8 @@ it('uses the original cover URL until a thumbnail is available', function () {
     ]);
 
     $list = app(GetPhotoBooksAction::class);
-    expect($list->handle()[0]['cover_url'])->toBe($media->getFullUrl());
+    expect($list->handle()[0]['cover_url'])->toBeNull();
 
     $media->markAsConversionGenerated('thumbnail');
-    expect($list->handle()[0]['cover_url'])->toBe($media->getFullUrl('thumbnail'));
+    expect($list->handle()[0]['cover_url'])->toBe($media->getUrl('thumbnail'));
 });

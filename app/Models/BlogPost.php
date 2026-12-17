@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Concerns\ReferencesImages;
 use Database\Factories\BlogPostFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -14,6 +15,7 @@ class BlogPost extends Model
     /** @use HasFactory<BlogPostFactory> */
     use HasFactory;
 
+    use ReferencesImages;
     use SoftDeletes;
 
     /** @return array{published_at: string} */
