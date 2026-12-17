@@ -3,13 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Actions\Pages\GetPublishedPageAction;
-use App\Support\RenderMarkdown;
+use App\Support\MarkdownRenderer;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class PageController extends Controller
 {
-    public function show(string $fallbackPlaceholder, GetPublishedPageAction $getPage, RenderMarkdown $markdown): Response
+    public function show(string $fallbackPlaceholder, GetPublishedPageAction $getPage, MarkdownRenderer $markdown): Response
     {
         $page = $getPage->handle($fallbackPlaceholder);
 

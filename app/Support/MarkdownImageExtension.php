@@ -9,7 +9,7 @@ use League\CommonMark\Extension\CommonMark\Node\Inline\Image as MarkdownImage;
 use League\CommonMark\Extension\ExtensionInterface;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
-final class BlogImageExtension implements ExtensionInterface
+final class MarkdownImageExtension implements ExtensionInterface
 {
     public function register(EnvironmentBuilderInterface $environment): void
     {

@@ -65,7 +65,7 @@ Group actions under `app/Actions/Pages` and the request under `app/Http/Requests
 - Retain images.read checks for optional image selector server-side and in UI.
 - Implement admin/pages index, read-only show, create and edit using central `AdminLayout`, ability controls and generated routes.
 - Preserve blog copy and selectors.
-- Share server Markdown rendering (strip HTML, disable unsafe links, BlogImageExtension) and blog-body HTML component between blog and pages/show.
+- Use the same MarkdownRenderer and MarkdownBody component for posts and pages. Strip HTML, disable unsafe links and use MarkdownImageExtension for library photos.
 - Render only escaped title, Head and safe body in SiteLayout.
 
 Keep `BlogPostForm` and `PageForm` as separate Inertia Form owners. Extract common typed fields and a publishing hook with a shared timestamp transform. Pass the required blog summary control between slug and body as a React node. Keep the page form type free of summary. Use the existing Suspense fallback, image search and pagination, and preserve the exact stored ISO value on unchanged edits. Keep blog-only dates, description and back link outside the shared HTML component.

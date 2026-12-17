@@ -15,7 +15,7 @@ it('writes and edits a standalone page without a summary and confirms deletion',
         ->fill('#published_at', '2020-01-10T09:30')->click('Save changes')
         ->assertSee('Image licensing')->assertNoJavaScriptErrors();
 
-    visit('/licensing')->assertSee('Image licensing')->assertVisible('.blog-body strong')->assertNoJavaScriptErrors();
+    visit('/licensing')->assertSee('Image licensing')->assertVisible('.markdown-body strong')->assertNoJavaScriptErrors();
     visit('/admin/pages')->click('Delete')->assertSee('Delete page?')
         ->click('Confirm deletion')->assertSee('No pages yet.')->assertNoJavaScriptErrors();
     $this->assertSoftDeleted(Page::class, ['slug' => 'licensing']);

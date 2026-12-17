@@ -143,7 +143,7 @@ Before upgrading, check for dormant grants at bits 10–11. Migrate, rebuild fro
 
 The [save request](app/Http/Requests/Admin/BlogPosts/SaveBlogPostRequest.php) applies [SafeMarkdown](app/Rules/SafeMarkdown.php) to the title, summary and body. It checks decoded text, parsed HTML nodes, link references and image destinations. It rejects unsafe schemes, protocol-relative URLs and selected script patterns. These conservative checks can also reject literal code examples.
 
-The [shared page and blog renderer](app/Support/RenderMarkdown.php) independently strips raw HTML and disables unsafe links during rendering. This matters because the [Markdown body component](resources/js/components/markdown-body.tsx) inserts the resulting HTML directly. A [CommonMark extension](app/Support/BlogImageExtension.php) looks up candidate media IDs in one query and substitutes the small WebP only for matching library URLs with that conversion available. [Write tests](tests/Feature/BlogPostManagementTest.php) and [public rendering tests](tests/Feature/PublicBlogPostTest.php) exercise both boundaries.
+The [shared page and blog renderer](app/Support/MarkdownRenderer.php) independently strips raw HTML and disables unsafe links during rendering. This matters because the [Markdown body component](resources/js/components/markdown-body.tsx) inserts the resulting HTML directly. A [CommonMark extension](app/Support/MarkdownImageExtension.php) looks up candidate media IDs in one query and substitutes the small WebP only for matching library URLs with that conversion available. [Write tests](tests/Feature/BlogPostManagementTest.php) and [public rendering tests](tests/Feature/PublicBlogPostTest.php) exercise both boundaries.
 
 ### Limiting work on a library refresh
 

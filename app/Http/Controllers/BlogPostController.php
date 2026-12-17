@@ -3,7 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\BlogPost;
-use App\Support\RenderMarkdown;
+use App\Support\MarkdownRenderer;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -29,7 +29,7 @@ class BlogPostController extends Controller
         ]);
     }
 
-    public function show(BlogPost $blogPost, RenderMarkdown $markdown): Response
+    public function show(BlogPost $blogPost, MarkdownRenderer $markdown): Response
     {
         abort_if($blogPost->published_at === null || $blogPost->published_at->isFuture(), 404);
 

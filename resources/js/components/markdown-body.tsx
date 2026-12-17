@@ -1,7 +1,7 @@
 export default function MarkdownBody({ bodyHtml }: { bodyHtml: string }) {
     return (
         <div
-            className="blog-body"
+            className="markdown-body"
             dangerouslySetInnerHTML={{ __html: bodyHtml }}
         />
     );
