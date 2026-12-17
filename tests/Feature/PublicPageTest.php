@@ -1,10 +1,48 @@
 <?php
 
 use App\Models\Page;
+use Illuminate\Routing\CompiledRouteCollection;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Process;
+use Illuminate\Support\Facades\Route;
 use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function () {
     $this->withoutVite();
+});
+
+it('resolves new pages and reserves application routes from the compiled route cache', function () {
+    $path = 'bootstrap/cache/pages-'.bin2hex(random_bytes(12)).'.php';
+
+    try {
+        Process::path(base_path())
+            ->env(['APP_ENV' => 'testing', 'APP_ROUTES_CACHE' => $path])
+            ->run([PHP_BINARY, 'artisan', 'route:cache', '--no-interaction'])
+            ->throw();
+
+        require base_path($path);
+        expect(Route::getRoutes())->toBeInstanceOf(CompiledRouteCollection::class);
+
+        $this->actingAsAdmin();
+        $input = ['title' => 'Licensing', 'body' => '**Terms**', 'published_at' => now()->subMinute()->toISOString()];
+        foreach (['blog', 'photo-book', 'login'] as $slug) {
+            $this->postJson(route('admin.pages.store'), $input + ['slug' => $slug])->assertInvalid('slug');
+        }
+        $this->get('/blog')->assertInertia(fn (Assert $view) => $view->component('blog/index'));
+
+        $this->postJson(route('admin.pages.store'), $input)->assertCreated();
+        $page = Page::sole();
+        expect($page->publicUrl())->toBe('/licensing');
+        $this->get('/licensing')->assertInertia(fn (Assert $view) => $view->component('pages/show')->where('title', 'Licensing'));
+        $this->get('/licensing/more')->assertNotFound();
+        $this->putJson(route('admin.pages.update', $page), $input + ['slug' => 'terms'])->assertOk();
+        $this->get('/licensing')->assertNotFound();
+        $this->get('/terms')->assertOk();
+        $this->deleteJson(route('admin.pages.destroy', 'terms'))->assertNoContent();
+        $this->get('/terms')->assertNotFound();
+    } finally {
+        File::delete(base_path($path));
+    }
 });
 
 it('serves a single published segment exactly at publication with safe HTML', function () {
