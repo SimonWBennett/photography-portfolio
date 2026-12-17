@@ -23,22 +23,23 @@ import {
 } from '@mdxeditor/editor';
 import type { MDXEditorMethods } from '@mdxeditor/editor';
 import { useRef, useState } from 'react';
-import BlogPostPhotoPicker from '@/components/blog-post-photo-picker';
 import InputError from '@/components/input-error';
+import MarkdownPhotoPicker from '@/components/markdown-photo-picker';
 import { Button } from '@/components/ui/button';
 import { useAppearance } from '@/hooks/use-appearance';
-
 import { useCan } from '@/hooks/use-can';
+
 function InsertPhoto() {
     return useCan('images.read') ? <InsertImage /> : null;
 }
+
 function ImageDialog() {
     const state = useCellValue(imageDialogState$);
     const close = usePublisher(closeImageDialog$);
     const save = usePublisher(saveImage$);
 
     return !useCan('images.read') || state.type === 'inactive' ? null : (
-        <BlogPostPhotoPicker onClose={close} onSelect={save} />
+        <MarkdownPhotoPicker onClose={close} onSelect={save} />
     );
 }
 
@@ -71,7 +72,7 @@ const plugins = [
     }),
 ];
 
-export default function BlogPostEditor({
+export default function MarkdownEditor({
     initialMarkdown,
 }: {
     initialMarkdown: string;
@@ -89,8 +90,8 @@ export default function BlogPostEditor({
         return (
             <>
                 <p className="text-sm text-muted-foreground">
-                    This post uses formatting the visual editor cannot display.
-                    Edit the Markdown directly.
+                    This content uses formatting the visual editor cannot
+                    display. Edit the Markdown directly.
                 </p>
                 {browseImages && (
                     <Button
@@ -103,7 +104,7 @@ export default function BlogPostEditor({
                     </Button>
                 )}
                 {browseImages && choosingPhoto && (
-                    <BlogPostPhotoPicker
+                    <MarkdownPhotoPicker
                         onClose={() => setChoosingPhoto(false)}
                         onSelect={({ src, altText }) => {
                             const alt = altText.replace(/[\\[\]]/g, '\\$&');

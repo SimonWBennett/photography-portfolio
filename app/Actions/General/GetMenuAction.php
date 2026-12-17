@@ -4,9 +4,13 @@ namespace App\Actions\General;
 
 use App\Enums\MenuLocation;
 use App\Models\MenuItem;
+use App\Support\PageSlugs;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 final class GetMenuAction
 {
+    public function __construct(private readonly PageSlugs $slugs) {}
+
     /**
      * @return array<int, array{id: int, text: string, href: string, position: int, children: array<int, mixed>}>
      */
@@ -14,10 +18,14 @@ final class GetMenuAction
         string $menuName,
         MenuLocation $location,
     ): array {
-        $itemsByParent = MenuItem::select('id', 'text', 'href', 'position', 'parent_id')
+        $links = MenuItem::select('id', 'text', 'href', 'page_id', 'position', 'parent_id')
             ->forMenu($menuName, $location)
-            ->get()
-            ->groupBy('parent_id');
+            ->with(['page' => fn (BelongsTo $page) => $page->select('id', 'slug')->published()])
+            ->get();
+
+        $itemsByParent = $links->filter(fn (MenuItem $item): bool => $item->page_id === null
+            || ($item->page !== null && ! $this->slugs->reserved($item->page->slug))
+        )->groupBy('parent_id');
 
         $buildMenu = function (int $parentId) use ($itemsByParent, &$buildMenu): array {
             $items = [];
@@ -26,7 +34,7 @@ final class GetMenuAction
                 $items[$item->id] = [
                     'id' => $item->id,
                     'text' => $item->text,
-                    'href' => $item->href,
+                    'href' => $item->page?->publicUrl() ?? $item->href,
                     'position' => $item->position,
                     'children' => $buildMenu($item->id),
                 ];

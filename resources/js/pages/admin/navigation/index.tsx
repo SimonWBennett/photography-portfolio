@@ -3,7 +3,10 @@ import { useRef, useState } from 'react';
 import type { FC } from 'react';
 import { toast } from 'sonner';
 import { MenuGroup } from '@/components/navigation/menu-group';
-import { DraftMenuItemRow } from '@/components/navigation/menu-item-form';
+import {
+    DraftMenuItemRow,
+    TargetLabel,
+} from '@/components/navigation/menu-item-form';
 import { Button } from '@/components/ui/button';
 import { useCan } from '@/hooks/use-can';
 import { useMenuReordering } from '@/hooks/use-menu-reordering';
@@ -47,7 +50,7 @@ const Navigation: FC<NavigationProps> = ({ menuLocations, menus }) => {
                                             {item.text}{' '}
                                             {!item.is_active && '(inactive)'}
                                             <span className="block text-sm text-muted-foreground">
-                                                {item.href}
+                                                <TargetLabel item={item} />
                                             </span>
                                         </li>
                                     );

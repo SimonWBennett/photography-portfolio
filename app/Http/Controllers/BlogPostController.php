@@ -3,8 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\BlogPost;
-use App\Support\BlogImageExtension;
-use Illuminate\Support\Str;
+use App\Support\MarkdownRenderer;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -30,7 +29,7 @@ class BlogPostController extends Controller
         ]);
     }
 
-    public function show(BlogPost $blogPost): Response
+    public function show(BlogPost $blogPost, MarkdownRenderer $markdown): Response
     {
         abort_if($blogPost->published_at === null || $blogPost->published_at->isFuture(), 404);
 
@@ -38,10 +37,7 @@ class BlogPostController extends Controller
             'title' => $blogPost->title,
             'summary' => $blogPost->summary,
             'published_at' => $blogPost->published_at->toISOString(),
-            'bodyHtml' => Str::markdown($blogPost->body, [
-                'html_input' => 'strip',
-                'allow_unsafe_links' => false,
-            ], [new BlogImageExtension]),
+            'bodyHtml' => $markdown->render($blogPost->body),
         ]);
     }
 }

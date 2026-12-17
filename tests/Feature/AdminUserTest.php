@@ -12,7 +12,7 @@ it('creates the first administrator only when there are no accounts', function (
         ->expectsQuestion('Confirm password', 'long-test-password')
         ->assertSuccessful();
 
-    expect(User::sole()->email)->toBe('admin@example.com')->and(User::sole()->permissions->hex())->toBe('C3FF');
+    expect(User::sole()->email)->toBe('admin@example.com')->and(User::sole()->permissions->hex())->toBe('CFFF');
     $this->artisan('app:create-first-admin')->assertFailed();
 });
 

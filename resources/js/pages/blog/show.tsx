@@ -1,6 +1,7 @@
 import { Head, Link } from '@inertiajs/react';
 import { ArrowLeft } from 'lucide-react';
 import BlogPostDate from '@/components/blog-post-date';
+import MarkdownBody from '@/components/markdown-body';
 import { index } from '@/routes/blog';
 
 type Post = {
@@ -29,10 +30,7 @@ export default function Show({ title, summary, published_at, bodyHtml }: Post) {
                 </h1>
                 <BlogPostDate date={published_at} />
             </header>
-            <div
-                className="blog-body"
-                dangerouslySetInnerHTML={{ __html: bodyHtml }}
-            />
+            <MarkdownBody bodyHtml={bodyHtml} />
         </article>
     );
 }

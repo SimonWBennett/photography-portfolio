@@ -3,9 +3,11 @@
 use App\Http\Controllers\Admin\BlogPostController;
 use App\Http\Controllers\Admin\ImageController;
 use App\Http\Controllers\Admin\NavigationController;
+use App\Http\Controllers\Admin\PageController;
 use App\Http\Controllers\Admin\PermissionController;
 use App\Http\Controllers\Admin\PhotoBookController;
 use App\Http\Controllers\Admin\UserController;
+use App\Models\Page;
 use Illuminate\Routing\Route as RouteDefinition;
 use Illuminate\Support\Facades\Route;
 
@@ -149,6 +151,50 @@ Route::put('blog-posts/{blogPost:slug}', [BlogPostController::class, 'update'])
 Route::delete('blog-posts/{blogPost:slug}', [BlogPostController::class, 'destroy'])
     ->can('blog-posts.manage')
     ->name('blog-posts.destroy');
+
+$menu(
+    Route::get('pages', [PageController::class, 'index'])
+        ->name('pages.index'),
+    [
+        'ability' => 'pages.read',
+        'key' => 'pages',
+        'label' => 'Pages',
+        'parent' => null,
+        'order' => 28,
+    ],
+);
+
+$menu(
+    Route::get('pages/create', [PageController::class, 'create'])
+        ->name('pages.create'),
+    [
+        'ability' => 'pages.manage',
+        'key' => 'pages.create',
+        'label' => 'Create',
+        'parent' => 'pages',
+        'order' => 37,
+    ],
+);
+
+Route::post('pages', [PageController::class, 'store'])
+    ->can('create', Page::class)
+    ->name('pages.store');
+
+Route::get('pages/{page:slug}', [PageController::class, 'show'])
+    ->can('view', 'page')
+    ->name('pages.show');
+
+Route::get('pages/{page:slug}/edit', [PageController::class, 'edit'])
+    ->can('update', 'page')
+    ->name('pages.edit');
+
+Route::put('pages/{page:slug}', [PageController::class, 'update'])
+    ->can('update', 'page')
+    ->name('pages.update');
+
+Route::delete('pages/{page:slug}', [PageController::class, 'destroy'])
+    ->can('delete', 'page')
+    ->name('pages.destroy');
 
 $menu(
     Route::get('navigation', [NavigationController::class, 'index'])

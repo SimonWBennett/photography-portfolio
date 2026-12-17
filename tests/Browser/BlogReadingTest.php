@@ -16,7 +16,7 @@ it('lets guests browse older posts, read formatted content and return to the blo
         ->click('Older posts')->assertSee('Newer posts')
         ->click('Morning in Swaledale')
         ->assertSee('Before sunrise')
-        ->assertVisible('.blog-body h2')->assertVisible('.blog-body strong')
+        ->assertVisible('.markdown-body h2')->assertVisible('.markdown-body strong')
         ->click('All posts')->assertSee('Older posts')
         ->assertNoJavaScriptErrors();
 });

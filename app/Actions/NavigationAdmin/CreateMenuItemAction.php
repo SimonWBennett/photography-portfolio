@@ -9,7 +9,7 @@ use Illuminate\Validation\ValidationException;
 class CreateMenuItemAction
 {
     /**
-     * @param  array{menu_name: string, location: string, text: string, href: string, position: int, parent_id: int}  $menuItem
+     * @param  array{menu_name: string, location: string, text: string, href?: ?string, page_id?: ?int, position: int, parent_id: int}  $menuItem
      */
     public function handle(array $menuItem): void
     {

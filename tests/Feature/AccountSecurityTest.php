@@ -30,7 +30,7 @@ it('clears both factors without changing account status, password or grants', fu
         ->expectsConfirmation('Identity verified independently? Reset two-factor authentication and revoke all sessions?', 'yes')
         ->assertSuccessful();
     expect($user->refresh()->only(array_keys($before)))->toEqual($before)
-        ->and($user->permissions->hex())->toBe('C3FF')
+        ->and($user->permissions->hex())->toBe('CFFF')
         ->and($user->two_factor_secret)->toBeNull()
         ->and($user->two_factor_recovery_codes)->toBeNull()
         ->and($user->two_factor_confirmed_at)->toBeNull()

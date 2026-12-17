@@ -1,4 +1,4 @@
-import { router, useForm } from '@inertiajs/react';
+import { router, useForm, usePage } from '@inertiajs/react';
 import { useId, useState } from 'react';
 import { toast } from 'sonner';
 import ConfirmDeleteButton from '@/components/confirm-delete-button';
@@ -8,9 +8,12 @@ import { Input } from '@/components/ui/input';
 import type { MenuLocation, NavigationMenuItem } from '@/lib/menu-order';
 import { cn } from '@/lib/utils';
 import { create, update, updateStatus } from '@/routes/admin/navigation';
-import type { MainMenuItem } from '@/types/site';
+import { show } from '@/routes/pages';
 
-type CreateMenuItemData = Pick<MainMenuItem, 'text' | 'href'> & {
+type CreateMenuItemData = {
+    text: string;
+    href: string;
+    page_id: string;
     menu_name: string;
     location: MenuLocation;
     position: number;
@@ -36,7 +39,8 @@ export function MenuItemCells({
     const formId = useId();
     const { data, setData, errors, clearErrors, submit, processing } = useForm({
         text: item.text,
-        href: item.href,
+        href: item.href ?? '',
+        page_id: String(item.page_id ?? ''),
     });
 
     return (
@@ -80,11 +84,21 @@ export function MenuItemCells({
                             formId={formId}
                             field={field}
                             value={data[field]}
-                            error={errors[field]}
+                            error={
+                                field === 'href'
+                                    ? (errors.page_id ?? errors.href)
+                                    : errors.text
+                            }
+                            pageId={data.page_id}
+                            onPageChange={(page_id) =>
+                                setData({ ...data, page_id, href: '' })
+                            }
                             onChange={(value) => setData(field, value)}
                         />
+                    ) : field === 'href' ? (
+                        <TargetLabel item={item} />
                     ) : (
-                        item[field]
+                        item.text
                     )}
                 </td>
             ))}
@@ -140,7 +154,11 @@ export function MenuItemCells({
                             size="sm"
                             disabled={saving}
                             onClick={() => {
-                                setData({ text: item.text, href: item.href });
+                                setData({
+                                    text: item.text,
+                                    href: item.href ?? '',
+                                    page_id: String(item.page_id ?? ''),
+                                });
                                 clearErrors();
                                 setEditing(true);
                             }}
@@ -192,6 +210,7 @@ export function DraftMenuItemRow({
     const { data, setData, errors, submit, processing, transform } = useForm({
         text: '',
         href: '',
+        page_id: '',
     });
 
     return (
@@ -235,7 +254,15 @@ export function DraftMenuItemRow({
                             <MenuField
                                 field={field}
                                 value={data[field]}
-                                error={errors[field]}
+                                error={
+                                    field === 'href'
+                                        ? (errors.page_id ?? errors.href)
+                                        : errors.text
+                                }
+                                pageId={data.page_id}
+                                onPageChange={(page_id) =>
+                                    setData({ ...data, page_id, href: '' })
+                                }
                                 onChange={(value) => setData(field, value)}
                             />
                         </div>
@@ -262,37 +289,89 @@ export function DraftMenuItemRow({
 
 function MenuField({
     field,
+    pageId,
+    onPageChange,
     value,
     error,
     onChange,
     formId,
 }: {
     field: 'text' | 'href';
+    pageId: string;
+    onPageChange: (id: string) => void;
     value: string;
     error?: string;
     onChange: (value: string) => void;
     formId?: string;
 }) {
+    const { pageOptions } = usePage<{ pageOptions: PageOption[] }>().props;
     const label = field === 'text' ? 'Text' : 'Href';
 
     return (
         <>
-            <Input
-                form={formId}
-                type="text"
-                aria-label={label}
-                placeholder={label}
-                aria-invalid={Boolean(error)}
-                value={value}
-                onChange={(event) => onChange(event.target.value)}
-                autoFocus={Boolean(formId) && field === 'text'}
-                required
-            />
+            {field === 'href' && (pageOptions.length > 0 || pageId) && (
+                <select
+                    className="mb-1 h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
+                    aria-label="Link target"
+                    form={formId}
+                    value={pageId}
+                    onChange={(event) => onPageChange(event.target.value)}
+                >
+                    <option value="">Manual path</option>
+                    {pageId &&
+                        !pageOptions.some(
+                            (page) => String(page.id) === pageId,
+                        ) && <option value={pageId}>Unavailable page</option>}
+                    {pageOptions.map((page) => (
+                        <option key={page.id} value={page.id}>
+                            {page.title} ({page.status})
+                        </option>
+                    ))}
+                </select>
+            )}
+            {(field === 'text' || !pageId) && (
+                <Input
+                    form={formId}
+                    type="text"
+                    aria-label={label}
+                    placeholder={label}
+                    aria-invalid={Boolean(error)}
+                    value={value}
+                    onChange={(event) => onChange(event.target.value)}
+                    autoFocus={Boolean(formId) && field === 'text'}
+                    required
+                />
+            )}
             {error && (
                 <p role="alert" className="text-sm text-destructive">
                     {error}
                 </p>
             )}
         </>
+    );
+}
+
+type PageOption = {
+    id: number;
+    slug: string;
+    title: string;
+    status: 'Draft' | 'Scheduled' | 'Published';
+};
+
+export function TargetLabel({ item }: { item: NavigationMenuItem }) {
+    const { pageOptions } = usePage<{ pageOptions: PageOption[] }>().props;
+
+    if (item.page_id === null) {
+        return item.href;
+    }
+
+    const page = pageOptions.find((option) => option.id === item.page_id);
+
+    return page ? (
+        <>
+            {show.url(page.slug)} ({page.status})
+        </>
+    ) : (
+        'Unavailable page'
     );
 }

@@ -6,6 +6,7 @@ use App\Enums\PermissionArea;
 use App\Models\BlogPost;
 use App\Models\Image;
 use App\Models\MenuItem;
+use App\Models\Page;
 use App\Models\PhotoBook;
 use App\Models\User;
 use App\Support\ImageChannel;
@@ -53,16 +54,17 @@ it('checks area access independently on each listing', function (string $uri, st
     verifiedMember($full);
     $this->get($uri)->assertOk();
 })->with([
-    ['/admin/users', '01', '03'], ['/admin/photos', '40', 'C0'], ['/admin/photo-books', '10', '30'], ['/admin/blog-posts', '04', '0C'], ['/admin/navigation', '0100', '0300'], ['/admin/permissions', '4000', 'C000'],
+    ['/admin/users', '01', '03'], ['/admin/photos', '40', 'C0'], ['/admin/photo-books', '10', '30'], ['/admin/blog-posts', '04', '0C'], ['/admin/pages', '0400', '0C00'], ['/admin/navigation', '0100', '0300'], ['/admin/permissions', '4000', 'C000'],
 ]);
 
 it('forbids every editor and mutation for readers including bulk operations', function () {
-    $user = verifiedMember('4155');
+    $user = verifiedMember('4555');
     $image = Image::create(['title' => 'Lake', 'filename' => 'lake.jpg']);
     $book = PhotoBook::create(['title' => 'Book', 'description' => 'Test', 'slug' => 'book']);
     $post = BlogPost::factory()->create();
     $item = MenuItem::factory()->create();
-    $params = ['image' => $image->slug, 'photoBook' => $book->slug, 'blogPost' => $post->slug, 'menuItem' => $item->id, 'user' => $user->id];
+    $page = Page::factory()->create();
+    $params = ['page' => $page->slug, 'image' => $image->slug, 'photoBook' => $book->slug, 'blogPost' => $post->slug, 'menuItem' => $item->id, 'user' => $user->id];
     foreach (app('router')->getRoutes() as $route) {
         if (! $route->named('admin.*') || str_contains($route->uri(), 'settings') || $route->named('admin.home', 'admin.*.index', 'admin.*.show', 'admin.navigation')) {
             continue;
@@ -70,7 +72,7 @@ it('forbids every editor and mutation for readers including bulk operations', fu
         $uri = route($route->getName(), array_intersect_key($params, array_flip($route->parameterNames())));
         $this->json($route->methods()[0], $uri, ['slugs' => [$image->slug]])->assertForbidden();
     }
-    foreach ([$image, $book, $post, $item, $user] as $model) {
+    foreach ([$image, $book, $post, $page, $item, $user] as $model) {
         $this->assertModelExists($model);
     }
     $this->assertDatabaseEmpty('permission_audits');
@@ -115,7 +117,7 @@ it('limits delegation to both the current and desired scope', function () {
     $this->putJson(route('admin.permissions.update', $user), ['permissions' => PermissionBitmap::fromHex('C0')->assignments()])->assertForbidden();
     $this->putJson(route('admin.permissions.update', $manager), ['permissions' => PermissionBitmap::administrator()->assignments()])->assertForbidden();
     $this->put(route('admin.permissions.update', $user), ['permissions' => PermissionBitmap::fromHex('40')->assignments()])->assertRedirect();
-    $this->getJson(route('admin.permissions.show', $user))->assertJsonPath('data.permissions.images', 'read')->assertJsonMissingPath('data.permissions.pages');
+    $this->getJson(route('admin.permissions.show', $user))->assertJsonPath('data.permissions.images', 'read')->assertJsonPath('data.permissions.pages', 'none')->assertJsonMissingPath('data.permissions.site-configuration');
     $this->assertDatabaseCount('permission_audits', 1);
 });
 
@@ -123,14 +125,14 @@ it('rejects malformed incomplete or inactive assignments', function () {
     verifiedMember('C3FF');
     $user = User::factory()->create();
     $none = PermissionBitmap::fromHex('00')->assignments();
-    foreach (['FFFF', ['images' => 'read'], [...$none, 'pages' => 'full'], [...$none, 'unknown' => 'none'], [...$none, 'images' => 2], [...$none, 'users' => 'FULL']] as $bad) {
+    foreach (['FFFF', ['images' => 'read'], [...$none, 'site-configuration' => 'full'], [...$none, 'unknown' => 'none'], [...$none, 'images' => 2], [...$none, 'users' => 'FULL']] as $bad) {
         $this->putJson(route('admin.permissions.update', $user), ['permissions' => $bad])->assertUnprocessable();
     }
     $this->assertDatabaseEmpty('permission_audits');
 });
 
 it('rechecks locked actors on competing demotions and prevents self deletion', function () {
-    $first = verifiedMember('C3FF');
+    $first = verifiedMember('CFFF');
     $second = User::factory()->administrator()->withTwoFactor()->create();
     $action = app(UpdatePermissionsAction::class);
     $none = PermissionBitmap::fromHex('00');
@@ -145,7 +147,7 @@ it('rechecks locked actors on competing demotions and prevents self deletion', f
 it('provisions only the confirmed account and records recovery', function () {
     $user = User::factory()->create();
     $this->artisan('app:provision-admin', ['id' => $user->id])->expectsConfirmation("Grant all permissions to #{$user->id} ({$user->email})?", 'yes')->assertSuccessful();
-    expect($user->fresh()->permissions->hex())->toBe('C3FF');
+    expect($user->fresh()->permissions->hex())->toBe('CFFF');
     $this->assertDatabaseHas('permission_audits', ['operation' => 'provision', 'user_id' => $user->id]);
 });
 
