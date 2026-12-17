@@ -1,6 +1,8 @@
 <?php
 
 use App\Models\MenuItem;
+use App\Models\Page;
+use App\Models\User;
 use Inertia\Testing\AssertableInertia as Assert;
 
 it('requires authentication on all navigation endpoints', function (string $method, string $name, array $parameters) {
@@ -260,4 +262,51 @@ describe('authenticated navigation management', function () {
         'status' => ['PATCH', 'admin.navigation.updateStatus'],
         'delete' => ['DELETE', 'admin.navigation.destroy'],
     ]);
+});
+
+it('resolves page links at request time and hides children of unavailable pages', function () {
+    $this->travelTo('2030-01-01 12:00:00');
+    $this->withoutVite()->actingAsAdmin();
+    $this->artisan('app:build-admin-menu')->assertSuccessful();
+    $page = Page::factory()->create(['slug' => 'contact']);
+    $this->post(route('admin.navigation.create'), [
+        'menu_name' => 'main', 'location' => 'header', 'text' => 'Contact', 'page_id' => $page->id, 'position' => 1,
+    ])->assertRedirectToRoute('admin.navigation');
+    $item = MenuItem::sole();
+    $child = MenuItem::factory()->create(['parent_id' => $item->id, 'href' => '/blog']);
+    $this->get('/')->assertInertia(fn (Assert $view) => $view->where('site.mainNavigation', []));
+    $page->update(['published_at' => now()->addSecond()]);
+    $this->get('/')->assertInertia(fn (Assert $view) => $view->where('site.mainNavigation', []));
+    $this->travel(1)->second();
+    $this->get('/')->assertInertia(fn (Assert $view) => $view->where("site.mainNavigation.{$item->id}.href", '/contact')
+        ->where("site.mainNavigation.{$item->id}.children.{$child->id}.href", '/blog'));
+    $page->update(['slug' => 'studio']);
+    $this->get('/')->assertInertia(fn (Assert $view) => $view->where("site.mainNavigation.{$item->id}.href", '/studio'));
+    $page->update(['published_at' => null]);
+    $this->get('/')->assertInertia(fn (Assert $view) => $view->where('site.mainNavigation', []));
+    $page->update(['published_at' => now()]);
+    $page->delete();
+    $this->get('/')->assertInertia(fn (Assert $view) => $view->where('site.mainNavigation', []));
+    $this->patch(route('admin.navigation.update', $item), ['text' => 'Contact', 'href' => 'New Path'])->assertRedirect();
+    expect($item->refresh()->href)->toBe('/new-path')->and($item->page_id)->toBeNull();
+});
+
+it('only permits accessible page selections and allows a restricted editor to retain a link', function () {
+    $this->withoutVite()->actingAsAdmin();
+    $item = MenuItem::factory()->create();
+    $page = Page::factory()->create();
+    $deleted = Page::factory()->trashed()->create();
+    $url = route('admin.navigation.update', $item);
+    $target = ['text' => 'Info', 'page_id' => $page->id];
+    $this->patchJson($url, $target + ['href' => '/blog'])->assertInvalid('page_id');
+    $this->patchJson($url, ['page_id' => $deleted->id] + $target)->assertInvalid('page_id');
+    $this->patchJson($url, ['page_id' => 999] + $target)->assertInvalid('page_id');
+    $this->patch($url, $target)->assertRedirect();
+    expect($item->refresh()->href)->toBeNull()->and($item->page_id)->toBe($page->id);
+    $user = User::factory()->withTwoFactor()->create(['permissions' => '0300']);
+    $this->actingAs($user)->withSession(['auth.two_factor_user' => $user->id]);
+    $this->get(route('admin.navigation'))->assertInertia(fn (Assert $view) => $view->where('pageOptions', []));
+    $this->patchJson($url, ['page_id' => Page::factory()->create()->id] + $target)->assertInvalid('page_id');
+    $this->patch($url, ['text' => 'Updated'] + $target)->assertRedirect();
+    expect($item->refresh()->text)->toBe('Updated')->and($item->page_id)->toBe($page->id);
 });

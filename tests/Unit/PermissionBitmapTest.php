@@ -28,9 +28,10 @@ it('keeps each two-bit field independent and immutable', function (PermissionAre
 ]);
 
 it('excludes inactive areas from delegation and effective access', function () {
-    expect(PermissionBitmap::fromHex('3C00')->any())->toBeFalse()
+    expect(PermissionBitmap::fromHex('3000')->any())->toBeFalse()
         ->and(PermissionBitmap::fromAssignments(['images' => 'read', 'navigation' => 'full'])->hex())->toBe('0340')
-        ->and(PermissionBitmap::administrator()->hex())->toBe('C3FF')
-        ->and(fn () => PermissionBitmap::fromAssignments(['pages' => 'read']))->toThrow(InvalidArgumentException::class)
+        ->and(PermissionBitmap::administrator()->hex())->toBe('CFFF')
+        ->and(PermissionBitmap::fromHex('C3FF')->reads(PermissionArea::PAGES))->toBeFalse()
+        ->and(fn () => PermissionBitmap::fromAssignments(['site-configuration' => 'read']))->toThrow(InvalidArgumentException::class)
         ->and(fn () => PermissionBitmap::fromAssignments(['users' => 'admin']))->toThrow(InvalidArgumentException::class);
 });

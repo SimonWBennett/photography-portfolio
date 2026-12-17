@@ -16,6 +16,7 @@ export type AdminUser = User & {
 export type PermissionArea =
     | 'users'
     | 'blog-posts'
+    | 'pages'
     | 'photo-books'
     | 'images'
     | 'navigation'

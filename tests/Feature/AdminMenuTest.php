@@ -26,13 +26,14 @@ it('shares the array menu produced by the admin menu command', function () {
         ->assertInertia(fn (Assert $page) => $page->where('adminMenu', $menu));
 });
 
-it('links to Blog Posts between Photo Books and Navigation', function () {
+it('links to Blog Posts and Pages between Photo Books and Navigation', function () {
     $this->artisan('app:build-admin-menu')->assertSuccessful();
     $menu = Cache::get(config('site-settings.adminMenuCacheKey'));
     $position = array_search('blog-posts', array_column($menu, 'key'), true);
 
-    expect(array_column(array_slice($menu, $position - 1, 3), 'text'))
-        ->toBe(['Photo Books', 'Blog Posts', 'Navigation'])
+    expect(array_column(array_slice($menu, $position - 1, 4), 'text'))
+        ->toBe(['Photo Books', 'Blog Posts', 'Pages', 'Navigation'])
+        ->and($menu[$position + 1]['children'][0]['href'])->toBe(route('admin.pages.create', absolute: false))
         ->and($menu[$position]['href'])->toBe(route('admin.blog-posts.index', absolute: false));
 });
 

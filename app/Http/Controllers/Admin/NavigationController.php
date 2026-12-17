@@ -7,6 +7,7 @@ use App\Actions\NavigationAdmin\DeleteMenuItemAction;
 use App\Actions\NavigationAdmin\GetAllMenusAction;
 use App\Actions\NavigationAdmin\ReorderMenuItemsAction;
 use App\Actions\NavigationAdmin\UpdateMenuItemAction;
+use App\Actions\Pages\GetPagesAction;
 use App\Enums\MenuLocation;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\General\CreateMenuItemRequest;
@@ -15,12 +16,13 @@ use App\Http\Requests\Admin\General\UpdateMenuItemRequest;
 use App\Http\Resources\MenuItemResource;
 use App\Models\MenuItem;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class NavigationController extends Controller
 {
-    public function index(GetAllMenusAction $getAllMenus): Response
+    public function index(Request $request, GetAllMenusAction $getAllMenus, GetPagesAction $getPages): Response
     {
         $menus = [];
 
@@ -33,6 +35,7 @@ class NavigationController extends Controller
         return Inertia::render('admin/navigation/index', [
             'menuLocations' => MenuLocation::cases(),
             'menus' => $menus,
+            'pageOptions' => $request->user()->can('pages.read') ? $getPages->options()->resolve() : [],
         ]);
     }
 
@@ -42,7 +45,7 @@ class NavigationController extends Controller
             'menu_name' => $request->string('menu_name')->toString(),
             'location' => $request->string('location')->toString(),
             'text' => $request->string('text')->toString(),
-            'href' => $request->string('href')->toString(),
+            ...$request->target(),
             'position' => $request->integer('position'),
             'parent_id' => $request->integer('parent_id'),
         ]);
@@ -59,7 +62,7 @@ class NavigationController extends Controller
 
     public function update(UpdateMenuItemRequest $request, MenuItem $menuItem, UpdateMenuItemAction $updateMenuItem): RedirectResponse
     {
-        $updateMenuItem->handle($menuItem, $request->safe()->only(['text', 'href']));
+        $updateMenuItem->handle($menuItem, ['text' => $request->validated('text'), ...$request->target()]);
 
         return to_route('admin.navigation');
     }

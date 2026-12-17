@@ -3,9 +3,12 @@ import { useState } from 'react';
 import type { DragEvent } from 'react';
 import { toast } from 'sonner';
 import { moveSibling } from '@/lib/menu-order';
-import type { MenuOrder, DragPreview } from '@/lib/menu-order';
+import type {
+    MenuOrder,
+    DragPreview,
+    NavigationMenuItem,
+} from '@/lib/menu-order';
 import { reorder } from '@/routes/admin/navigation';
-import type { MainMenuItem } from '@/types/site';
 
 export function useMenuReordering(
     saving: boolean,
@@ -47,7 +50,7 @@ export function useMenuReordering(
         event: DragEvent<HTMLButtonElement>,
         group: string,
         itemId: number,
-        rows: MainMenuItem[],
+        rows: NavigationMenuItem[],
     ) {
         const row = event.currentTarget.closest('tr');
         const body = row?.parentElement;
@@ -137,7 +140,7 @@ export function useMenuReordering(
 
     function moveItem(
         group: string,
-        items: MainMenuItem[],
+        items: NavigationMenuItem[],
         source: number,
         target: number,
     ) {

@@ -24,7 +24,7 @@ enum PermissionArea: int
     {
         $areas = [];
         foreach (self::cases() as $area) {
-            if (! in_array($area, [self::PAGES, self::SITE_CONFIGURATION], true)) {
+            if ($area !== self::SITE_CONFIGURATION) {
                 $areas[$area->key()] = $area;
             }
         }

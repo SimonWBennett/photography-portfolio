@@ -14,7 +14,7 @@ import { Input } from '@/components/ui/input';
 
 type Photo = ImageOption & { alt_text: string | null };
 
-export default function BlogPostPhotoPicker({
+export default function MarkdownPhotoPicker({
     onClose,
     onSelect,
 }: {
@@ -55,8 +55,7 @@ export default function BlogPostPhotoPicker({
                 <DialogHeader>
                     <DialogTitle>Choose a photo</DialogTitle>
                     <DialogDescription>
-                        Select a photo from your library to insert it in the
-                        post.
+                        Select a photo from your library to insert it here.
                     </DialogDescription>
                 </DialogHeader>
                 <div className="flex gap-2">

@@ -47,7 +47,8 @@ The versions below identify the main release lines. See [composer.json](composer
 | --- | --- |
 | [Photos](resources/js/pages/admin/photos) | Upload a JPEG up to 25 MiB, inspect available EXIF data, edit the title, alternative text and caption, or replace the file. Preview photos, follow conversion status and soft-delete individual or multiple selections across pages. |
 | [Photo books](resources/js/components/photo-book-form.tsx) | Create and edit collections, search the library by title, retain selections across pages, choose a cover and publish or unpublish. Renaming a book preserves its public URL. |
-| [Blog posts](resources/js/components/blog-post-form.tsx) | Write a summary and Markdown body, insert library photos, customise the slug and save a draft, publish or schedule. Edit, return to draft or soft-delete a post. The [editor](resources/js/components/blog-post-editor.tsx) falls back to source text for unsupported Markdown. |
+| [Pages](resources/js/components/page-form.tsx) | Manage standalone Markdown pages at `/admin/pages`. Choose a root URL and publish immediately, schedule publication or save a draft. |
+| [Blog posts](resources/js/components/blog-post-form.tsx) | Write a summary and Markdown body, insert library photos, customise the slug and save a draft, publish or schedule. Edit, return to draft or soft-delete a post. The [editor](resources/js/components/markdown-editor.tsx) falls back to source text for unsupported Markdown. |
 | [Navigation](resources/js/pages/admin/navigation/index.tsx) | Manage header and footer entries, edit links, toggle visibility and reorder siblings by keyboard or drag and drop. Deleting a parent removes its children. Only the header menu is currently rendered publicly. |
 | [Accounts](resources/js/pages/settings) | Sign in with a password and authenticator app, recover access with a single-use code and request password resets. Members can edit their own profile, password, recovery codes and appearance. Account and permission management have separate grants. |
 
@@ -128,11 +129,21 @@ The [React hook](resources/js/hooks/use-menu-reordering.ts) previews moves and s
 
 A missing sibling or mixed group invalidates the request. The interface clears the pending order and reports the error. This detects changes in membership, though two edits to the order of an unchanged group can still overwrite one another. See the [request tests](tests/Feature/NavigationReorderingTest.php), [rollback test](tests/Unit/Actions/NavigationAdmin/NavigationActionsTest.php) and [browser scenarios](tests/Browser/NavigationTest.php).
 
+### Standalone pages
+
+Pages and blog posts have separate tables, controllers, form requests and write actions. They share the [editor fields](resources/js/components/content-fields.tsx), publication time conversion and Markdown renderer. Only posts require a summary. Pages store UTC publication times. A null time means draft, a future time schedules publication and a time at or before the current instant makes the page public. Soft deletion hides a page and retains its slug.
+
+The named `pages.show` fallback in [web routes](routes/web.php) accepts a single slug such as `/licensing`. Generate links with `$page->publicUrl()` or Wayfinder's `show.url(slug)` from `@/routes/pages`. [PageSlugs](app/Support/PageSlugs.php) reserves registered route prefixes, matching parameterised routes, public directories and system paths. Check existing page slugs before deploying new route prefixes. A conflicting route takes precedence and the page remains editable.
+
+In Navigation, select a page to follow its ID across slug changes. Page selection requires page read access. The public menu resolves active links on each request and hides unavailable pages and their children. Manual paths stay literal. No scheduled task or cache refresh is needed for content changes.
+
+Before upgrading, check for dormant grants at bits 10–11. Migrate, rebuild frontend assets, refresh any route cache and run `php artisan app:build-admin-menu --no-interaction`. Existing `C3FF` administrators need an explicit Pages grant. Use the trusted administrator provisioning procedure below to refresh a designated administrator to `CFFF`. Back up page content before rolling back.
+
 ### Rendering Markdown from an editor
 
 The [save request](app/Http/Requests/Admin/BlogPosts/SaveBlogPostRequest.php) applies [SafeMarkdown](app/Rules/SafeMarkdown.php) to the title, summary and body. It checks decoded text, parsed HTML nodes, link references and image destinations. It rejects unsafe schemes, protocol-relative URLs and selected script patterns. These conservative checks can also reject literal code examples.
 
-The [public controller](app/Http/Controllers/BlogPostController.php) independently strips raw HTML and disables unsafe links during rendering. This matters because the [reader](resources/js/pages/blog/show.tsx) inserts the resulting HTML directly. A [CommonMark extension](app/Support/BlogImageExtension.php) looks up candidate media IDs in one query and substitutes the small WebP only for matching library URLs with that conversion available. [Write tests](tests/Feature/BlogPostManagementTest.php) and [public rendering tests](tests/Feature/PublicBlogPostTest.php) exercise both boundaries.
+The [shared page and blog renderer](app/Support/RenderMarkdown.php) independently strips raw HTML and disables unsafe links during rendering. This matters because the [Markdown body component](resources/js/components/markdown-body.tsx) inserts the resulting HTML directly. A [CommonMark extension](app/Support/BlogImageExtension.php) looks up candidate media IDs in one query and substitutes the small WebP only for matching library URLs with that conversion available. [Write tests](tests/Feature/BlogPostManagementTest.php) and [public rendering tests](tests/Feature/PublicBlogPostTest.php) exercise both boundaries.
 
 ### Limiting work on a library refresh
 
@@ -204,11 +215,11 @@ Run `php vendor/bin/pest` including browser tests. For [row contention tests](te
 | photo-books | 4-5 | 0010 | 0030 |
 | images | 6-7 | 0040 | 00C0 |
 | navigation | 8-9 | 0100 | 0300 |
-| pages (inactive) | 10-11 | 0400 | 0C00 |
+| pages | 10-11 | 0400 | 0C00 |
 | site-configuration (inactive) | 12-13 | 1000 | 3000 |
 | permissions | 14-15 | 4000 | C000 |
 
-`users.permissions` stores uppercase hexadecimal with the most significant byte first. Bit zero is on the right. Leading zero bytes are removed, an odd digit count is padded on the left and zero is `00`. The decoder accepts 1-64 hexadecimal digits, processes one digit at a time and treats missing higher bits as zero. That gives 256 bits or 128 areas. Binary `00` means none, `01` read, `11` full including read. `10`, malformed input and nonzero unallocated bits are invalid. `55` reads the first four areas, `FF` manages them, `03FF` adds navigation. `FFFF` decodes all eight allocated fields, including the two inactive fields. Inactive fields have no gates or assignment UI and cannot open admin.
+`users.permissions` stores uppercase hexadecimal with the most significant byte first. Bit zero is on the right. Leading zero bytes are removed, an odd digit count is padded on the left and zero is `00`. The decoder accepts 1-64 hexadecimal digits, processes one digit at a time and treats missing higher bits as zero. That gives 256 bits or 128 areas. Binary `00` means none, `01` read, `11` full including read. `10`, malformed input and nonzero unallocated bits are invalid. `55` reads the first four areas, `FF` manages them, `03FF` adds navigation. `FFFF` decodes all eight allocated fields, including the inactive site configuration field. Inactive fields have no gates or assignment UI and cannot open admin.
 
 To extend the registry, append a case to [PermissionArea](app/Enums/PermissionArea.php) at the next even offset (currently 16), or enable an already allocated area when implemented. Never move or reuse positions. Keep case names stable because they determine HTTP keys. Update TypeScript's `PermissionArea`, add route requirements, inspection views and tests. Existing shorter values grant nothing new. Review any imported dormant bits before activation. Deploy readers before writing a new bit and provision a trusted delegator for new areas.
 
@@ -381,7 +392,7 @@ The [tests workflow](.github/workflows/tests.yml) runs on pushes to `main`, pull
 
 ## Project status
 
-The photo library, public books, blog and menu editor are implemented. The [admin home](resources/js/pages/admin/home.tsx) is a placeholder. Photo books are the collection mechanism and the admin routes currently support creation and editing without a book deletion endpoint.
+The photo library, public books, blog, standalone pages and menu editor are implemented. The [admin home](resources/js/pages/admin/home.tsx) is a placeholder. Photo books are the collection mechanism and the admin routes currently support creation and editing without a book deletion endpoint.
 
 Known limitations include the access model described above and the following integration gaps.
 
