@@ -8,6 +8,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Queue\Events\JobQueueing;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -412,6 +413,7 @@ it('writes every required WebP and broadcasts completion with the sync queue', f
 });
 
 it('keeps the committed upload and reports failure if the queue cannot start', function () {
+    Exceptions::fake();
     Storage::fake('photographs');
     config(['media-library.queue_connection_name' => 'database']);
     Event::fake([ImageStatusUpdated::class]);
@@ -419,7 +421,40 @@ it('keeps the committed upload and reports failure if the queue cannot start', f
         throw new RuntimeException('Queue unavailable');
     });
     $image = app(ImageUploadAction::class)->stageImageFile(UploadedFile::fake()->image('saved.jpg'), 'Saved');
+    Exceptions::assertReported(fn (RuntimeException $error) => $error->getMessage() === 'Queue unavailable');
     expect($image->fresh()->status)->toBe(ImageStatus::FAILED);
     Event::assertDispatched(ImageStatusUpdated::class, fn ($event) => $event->status === ImageStatus::FAILED);
     Storage::disk('photographs')->assertExists($image->getFirstMedia('images')->getPathRelativeToRoot());
+});
+
+it('retains the committed photo when both queueing and the failure broadcast fail', function () {
+    Exceptions::fake();
+    Storage::fake('photographs');
+    config(['media-library.queue_connection_name' => 'database']);
+    Event::listen(JobQueueing::class, fn () => throw new RuntimeException('Queue unavailable'));
+    Event::listen(ImageStatusUpdated::class, fn () => throw new RuntimeException('Broadcast unavailable'));
+
+    $image = app(ImageUploadAction::class)->stageImageFile(UploadedFile::fake()->image('saved.jpg'), 'Saved');
+
+    Exceptions::assertReported(fn (RuntimeException $error) => $error->getMessage() === 'Queue unavailable');
+    Exceptions::assertReported(fn (RuntimeException $error) => $error->getMessage() === 'Broadcast unavailable');
+    expect($image->fresh()->status)->toBe(ImageStatus::FAILED);
+    Storage::disk('photographs')->assertExists($image->getFirstMedia('images')->getPathRelativeToRoot());
+});
+
+it('does not mark an already processing upload as failed on a late queue error', function () {
+    Exceptions::fake();
+    Storage::fake('photographs');
+    config(['media-library.queue_connection_name' => 'database']);
+    Event::fake([ImageStatusUpdated::class]);
+    Event::listen(JobQueueing::class, function () {
+        Image::where('slug', 'saved')->update(['status' => ImageStatus::PROCESSING]);
+        throw new RuntimeException('Queue acknowledgement lost');
+    });
+
+    $image = app(ImageUploadAction::class)->stageImageFile(UploadedFile::fake()->image('saved.jpg'), 'Saved');
+
+    Exceptions::assertReported(fn (RuntimeException $error) => $error->getMessage() === 'Queue acknowledgement lost');
+    Event::assertNotDispatched(ImageStatusUpdated::class);
+    expect($image->status)->toBe(ImageStatus::PROCESSING)->and($image->fresh()->status)->toBe(ImageStatus::PROCESSING);
 });

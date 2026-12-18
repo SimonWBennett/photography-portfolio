@@ -23,6 +23,18 @@ describe('authenticated navigation management', function () {
         $this->actingAsAdmin();
     });
 
+    it('marks a page as scheduled until its publication time in the navigation picker', function () {
+        $this->travelTo('2030-01-01 12:00:00');
+        $page = Page::factory()->create(['published_at' => now()->addSecond()]);
+
+        $this->get(route('admin.navigation'))->assertInertia(fn (Assert $view) => $view
+            ->where('pageOptions.0.id', $page->id)->where('pageOptions.0.status', 'Scheduled'));
+
+        $this->travel(1)->second();
+        $this->get(route('admin.navigation'))->assertInertia(fn (Assert $view) => $view
+            ->where('pageOptions.0.status', 'Published'));
+    });
+
     it('renders all available locations with no menus on an empty installation', function () {
         $this->get(route('admin.navigation'))
             ->assertOk()

@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\MenuItem;
+use Illuminate\Validation\ValidationException;
 
 beforeEach(function () {
     $this->actingAsAdmin();
@@ -61,4 +62,25 @@ it('does not move a child into a different sibling group', function () {
         ->assertVisible('[aria-label="Reorder Charlie"]')
         ->assertScript('document.querySelector("tbody button").ariaLabel', 'Reorder Alpha');
     expect(MenuItem::whereText('Charlie')->sole()->parent_id)->toBe($this->first->id);
+});
+
+it('restores the status control when a menu change is rejected', function () {
+    MenuItem::updating(fn () => throw ValidationException::withMessages(['is_active' => 'Status rejected.']));
+    $control = '[aria-label="Active status for Alpha"]';
+
+    visit('/admin/navigation')->click($control)->assertSee('Could not update menu item status.')
+        ->assertAttribute($control, 'aria-checked', 'true')->assertEnabled($control)->assertNoJavaScriptErrors();
+
+    expect($this->first->fresh()->is_active)->toBeTrue();
+});
+
+it('retains a menu and its children when deletion is rejected', function () {
+    MenuItem::deleting(fn () => throw ValidationException::withMessages(['item' => 'Delete rejected.']));
+
+    visit('/admin/navigation')->click('tr:has-text("Alpha") button:text-is("Delete")')
+        ->click('Confirm deletion')->assertSee('Could not delete the menu item.')
+        ->assertVisible('[aria-label="Reorder Alpha"]')->assertNoJavaScriptErrors();
+
+    $this->assertModelExists($this->first);
+    $this->assertDatabaseHas('menu_items', ['text' => 'Charlie', 'parent_id' => $this->first->id]);
 });

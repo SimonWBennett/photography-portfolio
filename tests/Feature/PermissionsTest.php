@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Support\ImageChannel;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function () {
@@ -203,6 +204,19 @@ it('requires an explicit existing account before upgrading and grants only that 
     $this->assertDatabaseHas('permission_audits', ['user_id' => $admin->id, 'operation' => 'migration']);
 });
 
+it('aborts the migration without auditing a grant if the administrator update affects no rows', function () {
+    $admin = User::factory()->create();
+    $migration = require database_path('migrations/2026_12_16_132656_add_permissions_to_users_table.php');
+    $migration->down();
+    config(['site-settings.initialAdminId' => $admin->id]);
+    DB::statement('CREATE TRIGGER skip_grant BEFORE UPDATE ON users BEGIN SELECT RAISE(IGNORE); END');
+
+    expect(fn () => $migration->up())->toThrow(RuntimeException::class, 'Initial administrator no longer exists.');
+
+    expect($admin->fresh()->permissions->hex())->toBe('00');
+    $this->assertDatabaseEmpty('permission_audits');
+})->skip(fn () => DB::getDriverName() !== 'sqlite', 'SQLite trigger syntax');
+
 it('keeps the library selector private from other editors', function () {
     verifiedMember('3C');
     $this->get('/admin/photo-books/create')->assertInertia(fn (Assert $p) => $p->where('images', null));
@@ -239,3 +253,46 @@ it('rolls back assignment if the security record cannot be written', function ()
     expect(fn () => app(UpdatePermissionsAction::class)->handle($manager, $target, PermissionBitmap::fromHex('40')))->toThrow(QueryException::class, 'audit unavailable');
     expect($target->fresh()->permissions->hex())->toBe('00');
 })->skip(fn () => DB::getDriverName() !== 'sqlite', 'SQLite trigger syntax');
+
+it('leaves permissions unchanged when provisioning is declined', function () {
+    $user = User::factory()->create(['permissions' => '40']);
+
+    $this->artisan('app:provision-admin', ['id' => $user->id])
+        ->expectsConfirmation("Grant all permissions to #{$user->id} ({$user->email})?", 'no')
+        ->assertFailed();
+
+    expect($user->fresh()->permissions->hex())->toBe('40');
+    $this->assertDatabaseEmpty('permission_audits');
+});
+
+it('lets a book editor without image access rename a book without losing its hidden cover', function () {
+    verifiedMember('30');
+    $cover = Image::create(['title' => 'Lake', 'filename' => 'lake.jpg']);
+    $book = PhotoBook::create(['title' => 'Book', 'description' => 'Views', 'slug' => 'book', 'cover_image_id' => $cover->id]);
+    $book->images()->attach($cover);
+    $cover->delete();
+
+    $this->putJson(route('admin.photo-books.update', $book->slug), [
+        'title' => 'Winter', 'description' => 'Views', 'image_slugs' => [], 'cover_image_slug' => null,
+    ])->assertRedirectToRoute('admin.photo-books.index');
+
+    expect($book->refresh()->title)->toBe('Winter')->and($book->cover_image_id)->toBe($cover->id);
+    $this->assertSoftDeleted($cover);
+    $this->assertDatabaseHas('image_photo_book', ['photo_book_id' => $book->id, 'image_id' => $cover->id]);
+});
+
+it('returns 403 when a book editor without image access changes the selection or cover', function (bool $changeCover) {
+    verifiedMember('30');
+    $image = Image::create(['title' => 'Lake', 'filename' => 'lake.jpg']);
+    $book = PhotoBook::create(['title' => 'Book', 'description' => 'Views', 'slug' => 'book', 'cover_image_id' => $image->id]);
+    $book->images()->attach($image);
+
+    $this->putJson(route('admin.photo-books.update', $book->slug), [
+        'title' => 'Changed', 'description' => 'Views',
+        'image_slugs' => $changeCover ? [$image->slug] : [],
+        'cover_image_slug' => null,
+    ])->assertForbidden();
+
+    expect($book->refresh()->title)->toBe('Book')->and($book->cover_image_id)->toBe($image->id)
+        ->and($book->images()->sole()->id)->toBe($image->id);
+})->with(['remove cover' => true, 'remove selection' => false]);

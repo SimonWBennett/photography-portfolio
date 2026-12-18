@@ -77,6 +77,8 @@ it('requires an active verified session and keeps page and image grants independ
     $user = User::factory()->withTwoFactor()->create(['permissions' => '0400']);
     $this->actingAs($user)->withSession(['auth.two_factor_user' => $user->id]);
     $this->get(route('admin.pages.show', $page))->assertInertia(fn (Assert $view) => $view->component('admin/pages/show')->where('page.body', $page->body));
+    $this->getJson(route('admin.pages.show', $page))->assertOk()
+        ->assertJsonPath('data.body', $page->body)->assertJsonPath('data.published_at', null);
     $this->deleteJson(route('admin.pages.destroy', $page))->assertForbidden();
     $user->forceFill(['permissions' => '0C00'])->save();
     $this->get(route('admin.pages.create'))->assertInertia(fn (Assert $view) => $view->reloadOnly('images', fn (Assert $partial) => $partial->where('images', null)));

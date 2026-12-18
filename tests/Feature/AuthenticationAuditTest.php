@@ -4,7 +4,10 @@ use App\Actions\Users\AccountSuspensionAction;
 use App\Actions\Users\RevokeSessionsAction;
 use App\Models\User;
 use App\Support\ImageChannel;
+use Illuminate\Auth\Events\Failed;
+use Illuminate\Auth\Events\Verified;
 use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -15,6 +18,17 @@ use PragmaRX\Google2FA\Google2FA;
 
 beforeEach(function () {
     $this->withoutVite();
+});
+
+it('ignores authentication failures outside login and verification events for unrelated identities', function () {
+    $user = User::factory()->create(['failed_login_attempts' => 2]);
+
+    event(new Failed('web', $user, []));
+    event(new Verified(Mockery::mock(MustVerifyEmail::class)));
+
+    expect($user->refresh()->failed_login_attempts)->toBe(2)->and($user->suspended)->toBeFalse();
+    $this->assertDatabaseEmpty('authentication_audits');
+    $this->assertDatabaseEmpty('permission_audits');
 });
 
 it('attributes successes and failures without retaining credentials or unverified identifiers', function () {

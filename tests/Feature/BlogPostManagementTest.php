@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\BlogPost;
+use App\Models\User;
 use Inertia\Testing\AssertableInertia as Assert;
 
 it('lists active blog posts without sending their bodies', function () {
@@ -36,6 +37,7 @@ it('returns 401 to guests for all blog post routes', function () {
     $post = BlogPost::factory()->create();
 
     $this->getJson(route('admin.blog-posts.index'))->assertUnauthorized();
+    $this->getJson(route('admin.blog-posts.show', $post))->assertUnauthorized();
     $this->getJson(route('admin.blog-posts.create'))->assertUnauthorized();
     $this->postJson(route('admin.blog-posts.store'))->assertUnauthorized();
     $this->getJson(route('admin.blog-posts.edit', $post))->assertUnauthorized();
@@ -43,6 +45,19 @@ it('returns 401 to guests for all blog post routes', function () {
     $this->deleteJson(route('admin.blog-posts.destroy', $post))->assertUnauthorized();
 
     $this->assertNotSoftDeleted($post);
+});
+
+it('allows read-only blog access to draft JSON and denies readers of other areas', function () {
+    $post = BlogPost::factory()->create(['published_at' => null]);
+    $url = route('admin.blog-posts.show', $post);
+    $reader = User::factory()->withTwoFactor()->create(['permissions' => '04']);
+
+    $this->actingAs($reader)->withSession(['auth.two_factor_user' => $reader->id])
+        ->getJson($url)->assertOk()->assertJsonPath('data.body', $post->body)
+        ->assertJsonPath('data.summary', $post->summary)->assertJsonPath('data.published_at', null);
+
+    $reader->forceFill(['permissions' => '0400'])->save();
+    $this->getJson($url)->assertForbidden()->assertJsonMissingPath('data.body');
 });
 
 it('provides draft defaults and saves Markdown without accepting system fields', function () {
@@ -139,6 +154,7 @@ it('returns 422 without changing a post for unsafe input', function (string $fie
     'title HTML' => ['title', '<b>Sunrise</b>'],
     'summary HTML' => ['summary', '<img src=x onerror=alert(1)>'],
     'script element' => ['body', '<script>alert(1)</script>'],
+    'unfinished HTML block' => ['body', "Field notes\n\n<script"],
     'encoded markup' => ['body', '&lt;iframe src=x&gt;'],
     'inline script call' => ['body', 'alert(1)'],
     'DOM access' => ['body', 'document.cookie'],

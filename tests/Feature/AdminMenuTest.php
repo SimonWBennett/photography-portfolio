@@ -52,3 +52,12 @@ it('shares legacy cached collections as ordered lists with empty children for le
             [...$navigation, 'children' => []],
         ]));
 });
+
+it('hides legacy menu entries with unknown routes or mismatched destinations', function () {
+    Cache::forever(config('site-settings.adminMenuCacheKey'), [
+        ['key' => 'missing', 'href' => '/admin/photos'],
+        ['key' => 'photos', 'href' => '/admin/users'],
+    ]);
+
+    $this->get(route('admin.home'))->assertInertia(fn (Assert $page) => $page->where('adminMenu', []));
+});

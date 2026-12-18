@@ -5,6 +5,16 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 
+it('accepts an image without camera metadata even when EXIF support is unavailable', function () {
+    Storage::fake('photographs');
+    Queue::fake();
+
+    $image = app(ImageUploadAction::class)->stageImageFile(UploadedFile::fake()->image('plain.jpg'), 'Plain');
+
+    expect($image->fresh()->exif_data)->toBe(function_exists('exif_read_data') ? [] : null);
+    Storage::disk('photographs')->assertExists($image->getFirstMedia('images')->getPathRelativeToRoot());
+});
+
 it('persists only the selected photo information tags', function () {
     if (! function_exists('exif_read_data')) {
         $this->markTestSkipped('The EXIF extension is required.');
@@ -22,6 +32,7 @@ it('persists only the selected photo information tags', function () {
         [0x0102, 3, 3, pack('v3', 8, 8, 8)],
         [0x010E, 2, 8, "Photo \xFF\0"],
         [0x010F, 2, 7, "Camera\0"],
+        [0x0110, 2, 6, "Lens\x01\0"],
         [0x8298, 2, 12, 'My copyright'],
     ];
     $offset = 8 + 2 + count($tags) * 12 + 4;
@@ -42,7 +53,7 @@ it('persists only the selected photo information tags', function () {
     $result = app(ImageUploadAction::class)->stageImageFile($file, 'Metadata photo');
     $metadata = $result->fresh()->exif_data;
 
-    expect($metadata)->toBe(['IFD0.Make' => 'Camera']);
+    expect($metadata)->toBe(['IFD0.Make' => 'Camera', 'IFD0.Model' => 'base64:TGVucwE=']);
 });
 
 it('rotates pixels before stripping EXIF, GPS, serial, thumbnail, IPTC and XMP from every WebP', function () {

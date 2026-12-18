@@ -218,3 +218,31 @@ it('denies unverified and revoked image subscriptions even with a valid factor m
     $next = (new ImageStatusUpdated('lake', ImageStatus::COMPLETE))->broadcastOn()[0]->name;
     expect($next)->not->toBe($subscribe['channel_name']);
 });
+
+it('skips conversions on a public disk without broadcasting a status change', function (string $column) {
+    Event::fake([ImageStatusUpdated::class]);
+    $this->media->update([$column => 'public']);
+    $manipulator = Mockery::mock(FileManipulator::class);
+    $manipulator->shouldNotReceive('performConversions');
+
+    $job = new PerformImageConversionsJob(new ConversionCollection, $this->media);
+
+    expect($job->handle($manipulator))->toBeFalse()->and($this->image->fresh()->status)->toBe(ImageStatus::STAGED);
+    Event::assertNotDispatched(ImageStatusUpdated::class);
+})->with(['disk', 'conversions_disk']);
+
+it('does not broadcast completion if the media disappears during conversion', function () {
+    Event::fake([ImageStatusUpdated::class]);
+    $manipulator = Mockery::mock(FileManipulator::class);
+    $manipulator->shouldReceive('performConversions')->once()->andReturnUsing(function () use ($manipulator) {
+        $this->image->media()->delete();
+
+        return $manipulator;
+    });
+
+    $job = new PerformImageConversionsJob(new ConversionCollection, $this->media);
+
+    expect($job->handle($manipulator))->toBeFalse();
+    Event::assertDispatched(ImageStatusUpdated::class, fn ($event) => $event->status === ImageStatus::PROCESSING);
+    Event::assertNotDispatched(ImageStatusUpdated::class, fn ($event) => $event->status === ImageStatus::COMPLETE);
+});

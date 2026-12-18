@@ -146,3 +146,27 @@ it('keeps valid page references through a successful replacement and ignores unr
     $page->delete();
     $this->get($this->url)->assertNotFound();
 });
+
+it('returns 404 to authorised readers for missing or unsafe private files', function (string $failure) {
+    $this->actingAsAdmin();
+    match ($failure) {
+        'missing master' => Storage::disk('photographs')->delete($this->media->getPathRelativeToRoot()),
+        'public master' => $this->media->update(['disk' => 'public']),
+        'public conversions' => $this->media->update(['conversions_disk' => 'public']),
+        'unconfirmed conversion' => $this->media->update(['generated_conversions' => []]),
+        'truncated conversion' => Storage::disk('photographs')->put($this->media->getPathRelativeToRoot('medium'), 'RIFF'),
+    };
+
+    $this->get($failure === 'missing master' ? $this->original : $this->preview)->assertNotFound();
+})->with(['missing master', 'public master', 'public conversions', 'unconfirmed conversion', 'truncated conversion']);
+
+it('returns 403 and rolls back a page edit that adds a private image without permission', function () {
+    $page = Page::factory()->create(['body' => 'Original']);
+    $editor = User::factory()->withTwoFactor()->create(['permissions' => '0C00']);
+
+    $this->actingAs($editor)->withSession(['auth.two_factor_user' => $editor->id])
+        ->putJson(route('admin.pages.update', $page), ['title' => 'Changed', 'body' => "![Lake]($this->url)"])
+        ->assertForbidden();
+
+    expect($page->fresh()->body)->toBe('Original')->and($page->images()->count())->toBe(0);
+});
