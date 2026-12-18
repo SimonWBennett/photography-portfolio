@@ -2,8 +2,10 @@
 
 declare(strict_types=1);
 
+use App\Http\Middleware\BrowserSecurity;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\User;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Vite;
 use Illuminate\Testing\TestResponse;
@@ -156,4 +158,20 @@ it('authorises only local Vite refresh scripts with fresh matching nonces', func
     } finally {
         unlink($file);
     }
+});
+
+it('returns 400 with security headers for a malformed host', function () {
+    $request = Request::create('https://portfolio.test/login');
+    $request->headers->set('Host', 'invalid host');
+    $response = TestResponse::fromBaseResponse(app(BrowserSecurity::class)->handle(
+        $request, fn () => $this->fail('Malformed hosts must not reach the application.'),
+    ));
+    assertBrowserPolicy($response->assertBadRequest()->assertHeaderMissing('Set-Cookie'));
+});
+
+it('returns a private JSON 500 for API failures even without an Accept header', function () {
+    Route::get('/api/failure', fn () => throw new RuntimeException('private diagnostic'));
+
+    assertBrowserPolicy($this->get('https://portfolio.test/api/failure')->assertInternalServerError()
+        ->assertExactJson(['message' => 'Server Error']));
 });

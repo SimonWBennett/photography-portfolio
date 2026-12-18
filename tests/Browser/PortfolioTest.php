@@ -77,3 +77,27 @@ it('allows keeping or discarding unsaved photo edits', function () {
 
     expect($image->refresh()->title)->toBe('Lake');
 });
+
+it('asks again before leaving unsaved edits after a failed history traversal', function () {
+    $this->actingAsAdmin();
+    $image = Image::create(['title' => 'Lake', 'filename' => 'lake.jpg']);
+
+    visit('/admin/photos/lake/edit')->type('#title', 'Pond')
+        ->assertScript('function() {
+            navigation.traverseTo = () => ({
+                committed: Promise.resolve(navigation.currentEntry),
+                finished: Promise.reject(new Error("Traversal interrupted"))
+            });
+            window.tryPrevious = () => navigation.dispatchEvent(Object.assign(
+                new Event("navigate", {cancelable: true}),
+                {navigationType: "traverse", destination: {sameDocument: true, key: "previous"}}
+            ));
+            return window.tryPrevious();
+        }', false)
+        ->click('Discard changes')->assertNotPresent('[role="dialog"]')
+        ->assertScript('window.tryPrevious()', false)
+        ->assertSee('Discard unsaved changes?')->click('Keep editing')
+        ->assertValue('#title', 'Pond')->assertNoJavaScriptErrors();
+
+    expect($image->fresh()->title)->toBe('Lake');
+});

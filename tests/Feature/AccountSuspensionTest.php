@@ -107,3 +107,33 @@ it('recovers a suspended administrator through the console without bypassing two
     $this->post('/login', ['email' => $user->email, 'password' => 'password'])->assertRedirectToRoute('two-factor.login');
     $this->assertGuest();
 });
+
+it('refuses reactivation for invalid, missing and active accounts', function () {
+    $user = User::factory()->create(['failed_login_attempts' => 1]);
+    foreach (['invalid', $user->id + 1, $user->id] as $id) {
+        $this->artisan('app:reactivate-user', ['id' => $id])
+            ->expectsOutputToContain('No suspended user found with that ID.')->assertFailed();
+    }
+
+    expect($user->fresh()->failed_login_attempts)->toBe(1);
+    $this->assertDatabaseEmpty('permission_audits');
+});
+
+it('keeps the account suspended when console recovery is declined', function () {
+    $user = User::factory()->create(['suspended' => true, 'failed_login_attempts' => 3]);
+
+    $this->artisan('app:reactivate-user', ['id' => $user->id])
+        ->expectsConfirmation("Reactivate #{$user->id} ({$user->email})?", 'no')->assertFailed();
+
+    expect($user->refresh()->suspended)->toBeTrue()->and($user->failed_login_attempts)->toBe(3);
+    $this->assertDatabaseEmpty('permission_audits');
+});
+
+it('clears an outstanding challenge and redirects to login after revocation', function () {
+    $user = User::factory()->withTwoFactor()->create();
+    $this->post('/login', ['email' => $user->email, 'password' => 'password'])->assertRedirectToRoute('two-factor.login');
+    $user->increment('session_version');
+
+    $this->get(route('two-factor.login'))->assertRedirectToRoute('login')->assertSessionMissing('login');
+    $this->assertGuest();
+});

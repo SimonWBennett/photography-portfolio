@@ -32,6 +32,16 @@ it('takes an administrator created on the console through verification before en
     $this->assertDatabaseHas('authentication_audits', ['user_id' => $user->id, 'event' => 'email-verified']);
 });
 
+it('returns 204 and clears the intended destination after JSON email verification', function () {
+    $user = User::factory()->unverified()->create();
+
+    $this->actingAs($user)->withSession(['url.intended' => route('admin.home')])
+        ->getJson(signedVerification($user))->assertNoContent()->assertSessionMissing('url.intended');
+
+    expect($user->fresh()->hasVerifiedEmail())->toBeTrue();
+    $this->assertDatabaseHas('authentication_audits', ['user_id' => $user->id, 'event' => 'email-verified']);
+});
+
 it('keeps the intended signed URL across guest login', function () {
     $user = User::factory()->unverified()->create();
     $url = signedVerification($user);
@@ -73,6 +83,22 @@ it('rejects suspended verification before processing the signature', function ()
     $user = User::factory()->unverified()->create(['suspended' => true]);
     $this->actingAs($user)->getJson(signedVerification($user))->assertUnauthorized();
     expect($user->fresh()->hasVerifiedEmail())->toBeFalse();
+});
+
+it('keeps verification and sessions intact when only the profile name changes', function () {
+    $user = User::factory()->withTwoFactor()->create(['email' => 'member@example.org']);
+    $this->actingAs($user)->withSession(['auth.two_factor_user' => $user->id, 'auth.password_confirmed_at' => time()]);
+
+    $this->patch(route('admin.profile.update'), ['name' => 'New Name', 'email' => 'Member@example.org'])
+        ->assertRedirectToRoute('admin.profile.edit')->assertSessionHasNoErrors();
+
+    $updated = $user->fresh();
+    expect($updated->name)->toBe('New Name')
+        ->and($updated->email)->toBe('member@example.org')
+        ->and($updated->email_verified_at)->toEqual($user->email_verified_at)
+        ->and($updated->session_version)->toBe($user->session_version);
+    $this->assertDatabaseMissing('authentication_audits', ['event' => 'email-changed']);
+    Notification::assertNothingSent();
 });
 
 it('revokes verification on email change and only verifies the new address', function () {

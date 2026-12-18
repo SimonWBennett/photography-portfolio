@@ -1,7 +1,9 @@
 <?php
 
 use App\Models\User;
+use Illuminate\Contracts\Validation\UncompromisedVerifier;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia as Assert;
 
 it('creates the first administrator only when there are no accounts', function () {
@@ -14,6 +16,24 @@ it('creates the first administrator only when there are no accounts', function (
 
     expect(User::sole()->email)->toBe('admin@example.com')->and(User::sole()->permissions->hex())->toBe('CFFF');
     $this->artisan('app:create-first-admin')->assertFailed();
+});
+
+it('rejects a compromised bootstrap password in production without granting access or notifying anyone', function () {
+    $this->app['env'] = 'production';
+    Notification::fake();
+    $this->mock(UncompromisedVerifier::class)->shouldReceive('verify')->once()->andReturn(false);
+
+    $this->artisan('app:create-first-admin')
+        ->expectsQuestion('Name', 'First Admin')
+        ->expectsQuestion('Email', 'first@example.test')
+        ->expectsQuestion('Password', 'Compromised-123!')
+        ->expectsQuestion('Confirm password', 'Compromised-123!')
+        ->expectsOutputToContain('The given password has appeared in a data leak.')
+        ->assertFailed();
+
+    $this->assertDatabaseEmpty('users');
+    $this->assertDatabaseEmpty('permission_audits');
+    Notification::assertNothingSent();
 });
 
 it('adds an account without replacing the signed-in administrator', function () {
@@ -47,4 +67,17 @@ it('rejects duplicate emails and unconfirmed passwords', function () {
     ])->assertInvalid(['email', 'password']);
 
     $this->assertDatabaseCount('users', 1);
+});
+
+it('reports invalid bootstrap input without creating an account or grants', function () {
+    $this->artisan('app:create-first-admin')
+        ->expectsQuestion('Name', 'First Admin')
+        ->expectsQuestion('Email', 'admin@example.com')
+        ->expectsQuestion('Password', 'long-test-password')
+        ->expectsQuestion('Confirm password', 'different-password')
+        ->expectsOutputToContain('The password field confirmation does not match.')
+        ->assertFailed();
+
+    $this->assertDatabaseEmpty('users');
+    $this->assertDatabaseEmpty('permission_audits');
 });

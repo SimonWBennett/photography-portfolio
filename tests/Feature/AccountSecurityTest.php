@@ -7,7 +7,9 @@ use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\User;
 use App\Support\ImageChannel;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Facades\Route;
 use Inertia\Testing\AssertableInertia as Assert;
 use PragmaRX\Google2FA\Google2FA;
 
@@ -193,4 +195,53 @@ it('uses the password step time for recent confirmation even after a delayed cha
     $this->deleteJson(route('admin.sessions.destroy'))->assertStatus(423);
     $this->postJson(route('password.confirm.store'), ['password' => 'password'])->assertSuccessful();
     $this->delete(route('admin.sessions.destroy'))->assertRedirectToRoute('login');
+});
+
+it('returns 500 and rolls back factor changes when a security operation returns a server error', function () {
+    $user = User::factory()->withTwoFactor()->create();
+    securitySession($user);
+    Exceptions::fake();
+    Route::getRoutes()->getByName('two-factor.regenerate-recovery-codes')->uses(function () use ($user) {
+        User::whereKey($user)->update(['two_factor_recovery_codes' => null]);
+
+        return response('Internal failure', 500);
+    });
+
+    $this->postJson(route('two-factor.regenerate-recovery-codes'))
+        ->assertInternalServerError()->assertSessionMissing('auth.two_factor_user')
+        ->assertSessionMissing('auth.password_confirmed_at');
+
+    Exceptions::assertReported(fn (RuntimeException $error) => $error->getMessage() === 'Account security operation failed.');
+    expect($user->fresh()->two_factor_recovery_codes)->toBe($user->two_factor_recovery_codes);
+    $this->assertDatabaseEmpty('authentication_audits');
+});
+
+it('returns 401 if the account is revoked between authentication and the security write', function () {
+    $user = User::factory()->withTwoFactor()->create();
+    securitySession($user);
+    User::whereKey($user)->increment('session_version');
+
+    $this->postJson(route('two-factor.regenerate-recovery-codes'))
+        ->assertUnauthorized()->assertSessionMissing('auth.two_factor_user');
+
+    expect($user->fresh()->two_factor_recovery_codes)->toBe($user->two_factor_recovery_codes);
+    $this->assertDatabaseEmpty('authentication_audits');
+});
+
+it('keeps returning 403 after the denial audit limit and resumes recording after a minute', function () {
+    $this->freezeTime();
+    $reader = User::factory()->withTwoFactor()->create(['permissions' => '01']);
+    $target = User::factory()->create();
+    securitySession($reader);
+    $url = route('admin.users.suspend', $target);
+
+    for ($attempt = 0; $attempt < 11; $attempt++) {
+        $this->patchJson($url)->assertForbidden();
+    }
+    $this->assertDatabaseCount('authentication_audits', 10);
+
+    $this->travel(61)->seconds();
+    $this->patchJson($url)->assertForbidden();
+    $this->assertDatabaseCount('authentication_audits', 11);
+    expect($target->fresh()->suspended)->toBeFalse();
 });

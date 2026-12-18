@@ -2,6 +2,8 @@
 
 use App\Models\BlogPost;
 use App\Models\User;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Route;
 use PragmaRX\Google2FA\Google2FA;
 
 it('enrols an administrator and adds a user from the admin menu', function () {
@@ -111,4 +113,61 @@ it('ends the current session from security settings', function () {
     $this->actingAs($user)->withSession(['auth.two_factor_user' => $user->id, 'auth.password_confirmed_at' => time()]);
     visit('/admin/settings/security')->assertSee('Email verified')->click('Revoke all sessions')->click('Confirm revocation')->assertSee('All sessions revoked. Sign in again.')->assertNoJavaScriptErrors();
     expect($user->fresh()->session_version)->toBe(1);
+});
+
+it('hides partial two-factor setup data when a request fails', function (string $endpoint, string $message) {
+    $user = User::factory()->administrator()->create();
+    $this->actingAs($user)->withSession(['auth.password_confirmed_at' => time()]);
+    Route::getRoutes()->getByName($endpoint)->uses(fn () => response()->json([], 503));
+
+    visit('/two-factor-setup')->click('Enable 2FA')->assertSee($message)
+        ->assertMissing('[aria-label="Authenticator QR code"]')->assertMissing('[role="dialog"] input[readonly]')
+        ->assertNoJavaScriptErrors();
+
+    expect($user->fresh()->two_factor_confirmed_at)->toBeNull();
+})->with([
+    ['two-factor.qr-code', 'Failed to fetch QR code'],
+    ['two-factor.secret-key', 'Failed to fetch a setup key'],
+]);
+
+it('shows the recovery code request failure without offering regeneration', function () {
+    $user = User::factory()->withTwoFactor()->create();
+    $this->actingAs($user)->withSession(['auth.two_factor_user' => $user->id, 'auth.password_confirmed_at' => time()]);
+    Route::getRoutes()->getByName('two-factor.recovery-codes')->uses(fn () => response()->json([], 503));
+
+    visit('/admin/settings/security')->click('View recovery codes')->assertSee('Failed to fetch recovery codes')
+        ->assertDontSee('recovery-code-1')->assertDontSee('Regenerate codes')->assertNoJavaScriptErrors();
+
+    expect($user->fresh()->two_factor_recovery_codes)->toBe($user->two_factor_recovery_codes);
+});
+
+it('keeps the setup key available for manual entry when clipboard access fails', function () {
+    $user = User::factory()->administrator()->create();
+    $this->actingAs($user)->withSession(['auth.password_confirmed_at' => time()]);
+
+    visit('/two-factor-setup')->click('Enable 2FA')->assertVisible('[role="dialog"] input[readonly]')
+        ->assertScript('function() {
+            Object.defineProperty(navigator, "clipboard", {value: {writeText: async () => {
+                window.copyAttempted = true;
+                throw new Error("Access denied");
+            }}});
+            return true;
+        }')
+        ->click('[role="dialog"] input[readonly] + button')->assertScript('window.copyAttempted', true)
+        ->assertVisible('[role="dialog"] input[readonly] + button .lucide-copy')
+        ->assertScript('document.querySelector("input[readonly]").value.length > 0', true)
+        ->assertNoJavaScriptErrors();
+});
+
+it('leaves an http-prefixed relative link inactive when it cannot be parsed as an absolute URL', function () {
+    $this->actingAsAdmin()->withSession(['auth.password_confirmed_at' => time()]);
+    Cache::forever(config('site-settings.adminMenuCacheKey'), [
+        ['key' => 'old', 'text' => 'Old link', 'href' => 'http-archive', 'ability' => 'images.read'],
+        ['key' => 'photos', 'text' => 'Photos', 'href' => '/admin/photos', 'ability' => 'images.read'],
+    ]);
+
+    visit('/admin/photos')->assertSee('Old link')
+        ->assertScript('document.querySelector("aside a").hasAttribute("aria-current")', false)
+        ->assertAttribute('aside a[href="/admin/photos"]', 'aria-current', 'page')
+        ->assertNoJavaScriptErrors();
 });

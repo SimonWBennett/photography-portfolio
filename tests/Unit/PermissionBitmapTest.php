@@ -35,3 +35,8 @@ it('excludes inactive areas from delegation and effective access', function () {
         ->and(fn () => PermissionBitmap::fromAssignments(['site-configuration' => 'read']))->toThrow(InvalidArgumentException::class)
         ->and(fn () => PermissionBitmap::fromAssignments(['users' => 'admin']))->toThrow(InvalidArgumentException::class);
 });
+
+it('rejects non-string access levels instead of granting numeric permissions', function () {
+    expect(fn () => PermissionBitmap::fromAssignments(['images' => 3]))
+        ->toThrow(InvalidArgumentException::class, 'Invalid access level.');
+});
