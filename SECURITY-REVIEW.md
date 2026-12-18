@@ -1,6 +1,6 @@
 # Authentication and authorisation review
 
-This is a focused source and local test review against [OWASP ASVS 5.0.0](https://owasp.org/www-project-application-security-verification-standard/). It covers the account and protected application paths in this repository. It provides no independent certification, penetration test, whole-application compliance claim or assurance about a production environment. Each status applies to each listed requirement in this scope. Where levels differ, the evidence identifies limits. Operational instructions and the field and permission model are in the [README](README.md#security-and-data-integrity).
+This is a focused source and local test review against [OWASP ASVS 5.0.0](https://owasp.org/www-project-application-security-verification-standard/). It covers the account and protected application paths in this repository. It provides no independent certification, penetration test, whole-application compliance claim or assurance about a production environment. Each status applies to each listed requirement in this scope. Where levels differ, the evidence identifies limits. Operational instructions and the field and permission model are in the [accounts and permissions guide](ACCESS-CONTROL.md).
 
 ## Threats and priorities
 
@@ -103,7 +103,7 @@ This change builds on the existing bitmap, policy and session-version implementa
 | Data contracts | `AdminUserResource` adds `canRevokeSessions`. Existing `email_verified_at` supplies status. Shared auth and account detail update on partial reloads. Existing typed user data objects remain sufficient. Empty submissions need no transport DTO. Account creation explicitly discards a legacy submitted factor-confirmation timestamp. |
 | Client | Existing user and security screens use one Wayfinder form and keyboard-accessible confirmation dialog. The verification notice provides resend and logout. Self-service returns to login with status. A manager stays signed in and receives a toast. |
 | Session lifecycle | The existing counter revokes sessions and pending challenges without affecting grants. Password resets and changes revoke all. Lost-factor recovery additionally clears factor material and reset tokens. Email change keeps a rotated current session restricted to verification. |
-| Persistence | Apply `2026_12_16_142201_create_authentication_audits_table.php` before deploying code. New authentication history has separate retention. Channel generation remains independent of authentication audit pruning. Existing grant and suspension history remains permanent. See [deployment and retention](README.md#authentication-audit-and-deployment). |
+| Persistence | Apply `2026_12_16_142201_create_authentication_audits_table.php` before deploying code. New authentication history has separate retention. Channel generation remains independent of authentication audit pruning. Existing grant and suspension history remains permanent. See [deployment and retention](ACCESS-CONTROL.md#authentication-audit-and-deployment). |
 
 ### Local verification results
 
