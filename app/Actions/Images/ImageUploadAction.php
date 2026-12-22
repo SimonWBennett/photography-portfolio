@@ -18,17 +18,32 @@ use Throwable;
 
 final class ImageUploadAction
 {
+    public function __construct(private AdmitImageSubmissionAction $admission) {}
+
     public function stageImageFile(
         UploadedFile $uploadedFile,
         string $title,
         ?string $altText = null,
         ?string $caption = null,
         ?Image $image = null,
+        ?int $submittedBy = null,
     ): Image {
+        $fileLimit = config()->integer('queue.image_processing.file_kib');
+        if ($uploadedFile->getSize() > $fileLimit * 1024) {
+            throw ValidationException::withMessages(['image' => "The image must not exceed {$fileLimit} kilobytes."]);
+        }
+
         $path = $uploadedFile->getPathname();
         $dimensions = $uploadedFile->isValid() && is_file($path) && is_readable($path) ? PhotographFiles::jpegDimensions($path) : null;
-        if (! $dimensions) {
+        if (! $dimensions || min($dimensions) < 1) {
             throw ValidationException::withMessages(['image' => 'Choose a readable JPEG image.']);
+        }
+
+        $longest = config()->integer('queue.image_processing.longest_edge');
+        $shortest = config()->integer('queue.image_processing.shortest_edge');
+        $pixels = config()->integer('queue.image_processing.pixels');
+        if (max($dimensions) > $longest || min($dimensions) > $shortest || $pixels < $dimensions['width'] * $dimensions['height']) {
+            throw ValidationException::withMessages(['image' => "The image must fit within {$longest} × {$shortest} pixels and contain at most {$pixels} pixels."]);
         }
 
         $committed = null;
@@ -42,7 +57,11 @@ final class ImageUploadAction
                 'status' => ImageStatus::STAGED,
             ];
 
-            return DB::transaction(function () use ($image, $attributes, $uploadedFile, $dimensions, &$committed) {
+            return DB::transaction(function () use ($image, $attributes, $uploadedFile, $dimensions, $submittedBy, &$committed) {
+                if ($submittedBy !== null) {
+                    $this->admission->reserve($submittedBy);
+                }
+
                 $record = $image ? Image::query()->lockForUpdate()->findOrFail($image->id) : new Image;
                 if (! $record->fill($attributes)->save()) {
                     throw new RuntimeException('Failed to save image.');
@@ -64,7 +83,7 @@ final class ImageUploadAction
                 try {
                     $media = $record->addMedia($uploadedFile)
                         ->usingFileName($record->filename)
-                        ->withCustomProperties($dimensions)
+                        ->withCustomProperties($submittedBy === null ? $dimensions : [...$dimensions, 'submission_user_id' => $submittedBy])
                         ->toMediaCollection('images', 'photographs');
                 } finally {
                     // FileAdder inserts the media row before copying the file or dispatching events.
@@ -72,6 +91,10 @@ final class ImageUploadAction
                     if ($candidate) {
                         DB::afterRollBack(fn () => rescue(fn () => app(Filesystem::class)->removeAllFiles($candidate)));
                     }
+                }
+
+                if ($submittedBy !== null) {
+                    $this->admission->recordAcceptance($submittedBy);
                 }
 
                 return $record->unsetRelation('media');

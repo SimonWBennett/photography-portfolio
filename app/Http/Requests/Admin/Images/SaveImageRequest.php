@@ -38,7 +38,7 @@ class SaveImageRequest extends FormRequest
         }
 
         return [
-            'image' => [$image instanceof Image ? 'nullable' : 'required', 'image', 'mimes:jpg,jpeg', 'max:25600'],
+            'image' => ['bail', $image instanceof Image ? 'nullable' : 'required', 'max:'.config()->integer('queue.image_processing.file_kib'), 'image', 'mimes:jpg,jpeg'],
             'title' => ['required', 'string', 'max:255'],
             'slug' => ['bail', 'required', 'string', 'max:255', $uniqueSlug],
             'alt_text' => ['nullable', 'string'],

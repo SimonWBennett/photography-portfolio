@@ -4,6 +4,12 @@
 
 For an existing library, read the [offline upgrade procedure](#upgrading-an-existing-photo-library) before migrating.
 
+## Upload and processing limits
+
+JPEG uploads and replacements are limited to 25 MiB and 24 million pixels. The longest edge can be up to 6,000 pixels and the shortest up to 4,000 pixels, in either orientation. Each account can submit one accepted upload or replacement per minute. Metadata edits do not use that allowance.
+
+The default database queue holds up to three unfinished submissions per account and 25 in total, including active attempts and retries. A submission retains its slot until the worker completes, fails or discards its job. See the [SEC-002 remediation record](OWASP.md#sec-002-remediation) for configuration and deployment requirements.
+
 ## Replacing a photograph without losing the original
 
 A database rollback cannot undo a file deletion. Spatie’s single-file collection would normally remove the previous file during replacement. [ImageUploadAction](app/Actions/Images/ImageUploadAction.php) requests a lock on the image row, removes the old media record inside the transaction and defers deletion of its files until commit.

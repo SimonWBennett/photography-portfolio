@@ -341,6 +341,7 @@ it('accepts JPEG uploads and replacements up to 25 MB', function () {
             'image' => $largeImage('large.jpg'),
         ])->assertSessionHasNoErrors()->assertRedirect(route('admin.photos.index', ['page' => 'last']));
 
+    $this->travel(60)->seconds();
     $this->post(route('admin.photos.update', $this->image), [
         '_method' => 'put',
         'title' => 'Large replacement',
@@ -387,6 +388,7 @@ it('accepts JPEG uploads and replacements declared as image/jpg', function () {
             'image' => $file,
         ])->assertSessionHasNoErrors()->assertRedirect(route('admin.photos.index', ['page' => 'last']));
 
+    $this->travel(60)->seconds();
     $replacement = UploadedFile::fake()->image('replacement.jpg');
     $this->post(route('admin.photos.update', $this->image), [
         '_method' => 'put',

@@ -61,6 +61,7 @@ class ImageController extends Controller
             altText: $validated['alt_text'] ?? null,
             caption: $validated['caption'] ?? null,
             uploadedFile: $validated['image'] ?? null,
+            submittedBy: $request->user()->id,
         );
 
         return to_route('admin.photos.index');
@@ -75,6 +76,7 @@ class ImageController extends Controller
             title: $validated['title'],
             altText: $validated['alt_text'] ?? null,
             caption: $validated['caption'] ?? null,
+            submittedBy: $request->user()->id,
         );
 
         Inertia::flash('toast', [

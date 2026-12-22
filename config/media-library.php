@@ -49,7 +49,7 @@ return [
      * The maximum file size of an item in bytes.
      * Adding a larger file will result in an exception.
      */
-    'max_file_size' => 1024 * 1024 * 25, // 25MB
+    'max_file_size' => 1024 * (int) env('IMAGE_MAX_FILE_KIB', 25600),
 
     /*
      * Uploads whose file name contains any of these extensions will be rejected.
@@ -77,13 +77,13 @@ return [
      * This queue connection will be used to generate derived and responsive images.
      * Leave empty to use the default queue connection.
      */
-    'queue_connection_name' => env('QUEUE_CONNECTION', 'sync'),
+    'queue_connection_name' => env('QUEUE_CONNECTION', 'database'),
 
     /*
      * This queue will be used to generate derived and responsive images.
      * Leave empty to use the default queue.
      */
-    'queue_name' => env('MEDIA_QUEUE', ''),
+    'queue_name' => '',
 
     /*
      * By default all conversions will be performed on a queue.
@@ -93,7 +93,8 @@ return [
     /*
      * Workers must be able to read the committed image and media records.
      */
-    'queue_conversions_after_database_commit' => true,
+    // PerformImageConversionsJob chooses the commit boundary for each submission.
+    'queue_conversions_after_database_commit' => false,
 
     /*
      * The fully qualified class name of the media model.
