@@ -25,7 +25,7 @@ For a fresh installation, start with PHP 8.5, Composer 2 and Node.js 26. Follow 
 | [Portfolio features](FEATURES.md) | Public galleries, publishing tools, navigation and current limitations |
 | [Local development](DEVELOPMENT.md) | Installation, live updates, Laravel Herd and the first admin account |
 | [Architecture](ARCHITECTURE.md) | Technology stack, how a photo book edit works, concurrent menu edits and Markdown rendering |
-| [Photo library](PHOTOGRAPHS.md) | File replacement, background jobs, responsive images, privacy and migration |
+| [Photo library](PHOTOGRAPHS.md) | Upload limits, file replacement, background jobs, responsive images, privacy and migration |
 | [Accounts and permissions](ACCESS-CONTROL.md) | Two-factor authentication, account recovery, grants and audit records |
 | [Security and release checks](RELEASE.md) | Browser policies, proxy configuration and deployment checks |
 | [Testing and code quality](TESTING.md) | Pest, Playwright, Node tests, static analysis and continuous integration |

@@ -17,9 +17,10 @@ final class UpdateImageAction
         ?string $altText = null,
         ?string $caption = null,
         ?UploadedFile $uploadedFile = null,
+        ?int $submittedBy = null,
     ): void {
         if ($uploadedFile !== null) {
-            $this->imageUpload->stageImageFile($uploadedFile, $title, $altText, $caption, $image);
+            $this->imageUpload->stageImageFile($uploadedFile, $title, $altText, $caption, $image, $submittedBy);
 
             return;
         }

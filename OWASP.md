@@ -664,3 +664,34 @@ A disposable tree used the project dependencies, fresh process key, array sessio
 **Outstanding verification.** Follow the README release procedure before closing SEC-005. Confirm canonical host, continuous TLS, HTTP redirection, proxy sanitisation, one-year host-only HSTS, cookie scope, signed links, cache isolation and final headers through the real chain. Verify server and CDN MIME, CORS, static caching, protected storage and edge errors independently. Inventory external Markdown hosts and align the WSS origin with the build. No live Reverb, HMR or SSR server was started in the isolated test environment. Verify subscription, hot reload and hydration where enabled. The browser result covers Chromium with built assets, not other engines or deployed infrastructure.
 
 **Local browser test follow-up, 17 December 2026.** A local Vite hot marker selected development assets that the testing CSP correctly blocked. Pest now ignores the development marker and disables SSR during tests. The browser check also verifies a same-origin compiled script. All 34 Chromium cases passed with 228 assertions in each run, with and without a marker. The application policy is unchanged. The previous disposable Unit and Feature run included an extra generated example test left in that copy. The clean rerun of the repository suite passed 349 tests with 3,290 assertions and the same MySQL skip.
+
+## SEC-002 remediation
+
+**22 December 2026. Implemented. Deployment verification remains open.**
+
+JPEG uploads and replacements keep the existing MIME, size and readability checks. The staging action reads the JPEG dimensions with the existing header and EXIF reader before writing records, copying a file or enqueueing GD conversion. Limits apply in either orientation. Invalid inputs return validation errors. Rate and capacity rejections return HTTP 429 for JSON requests and an image field error for the existing browser form. Metadata-only edits skip admission. The private master, protected WebP delivery and browser security policies retain their existing controls.
+
+A database write to a singleton row serialises admission. The write acquires the SQLite writer lock or an InnoDB row lock before admission reads. The acceptance timestamp, image, media and database queue insert commit together. The default queue row serves as the capacity reservation. Its payload identifies the submitting account, and the row stays present through queued, reserved and retrying states. A failed enqueue rolls back the submission and preserves the previous photograph on replacements. The application keeps the existing filesystem rollback and after-commit cleanup callbacks.
+
+The worker removes the reservation when it completes, exhausts retries or skips missing or superseded media. Replacing or deleting a photograph leaves an active job's slot occupied until the worker is done. An interrupted worker leaves its row reserved until Laravel's database retry window makes it eligible for another attempt. There is no separate reservation to expire after an upload transaction rolls back.
+
+| Environment setting | Default |
+| --- | --- |
+| `IMAGE_MAX_LONGEST_EDGE` | 6,000 pixels |
+| `IMAGE_MAX_SHORTEST_EDGE` | 4,000 pixels |
+| `IMAGE_MAX_PIXELS` | 24,000,000 pixels |
+| `IMAGE_MAX_FILE_KIB` | 25,600 KiB (25 MiB) |
+| `IMAGE_SUBMISSION_INTERVAL` | 60 seconds per account |
+| `IMAGE_QUEUE_PER_USER` | 3 outstanding jobs |
+| `IMAGE_QUEUE_TOTAL` | 25 outstanding jobs |
+| `IMAGE_PROCESSING_TIMEOUT` | 60 seconds |
+| `IMAGE_PROCESSING_RETRIES` | 3 retries after the initial attempt |
+| `DB_QUEUE_RETRY_AFTER` | 90 seconds, raised to at least 30 seconds above the configured job timeout |
+
+**Deployment and recovery.** Pause submissions and drain existing image jobs before migrating. Older jobs lack the submission marker. Use the default database queue on the same connection as the image tables. Refresh configuration and restart existing workers when deploying. Keep a retry window longer than the timeout of every queued image job, including during configuration changes. Verify the worker honours the job timeout on the deployment host. Laravel's signal-based timeout requires a PCNTL-enabled worker. Check that an interrupted attempt can be reclaimed and that the terminal failure updates the current image and releases capacity. Avoid clearing the queue while workers can still process its rows. Any manual removal after workers stop also requires reconciling the corresponding image status. Raw queue retries and administrative regeneration run outside HTTP admission and require separate operational control.
+
+**Residual risks.** PHP and the front end of the HTTP stack can receive the request body before Laravel validates it. Keep infrastructure request limits aligned with the deployment and check CPU, memory, temporary disk and queue latency with representative accepted JPEGs. A worker that continues past the reservation interval can overlap a reclaimed attempt if the deployment fails to enforce the timeout. Filesystem writes are outside the database transaction and a hard process kill can leave private orphan files. Reconcile such files against media records with writers and workers stopped. The shared admission lock serialises file staging, so slow storage can increase submission latency. Budget checks parse job payloads in the default queue and can become more expensive if unrelated work accumulates.
+
+**Verification evidence.** The full Pest run passed 492 tests across the Unit, Feature and Browser suites with 4,215 assertions and two opt-in MySQL tests skipped. The regression cases cover JPEG boundaries, the shared upload and replacement allowance, metadata edits, database queue capacity and reclamation, success, supersession, retry exhaustion and rollback. PHPStan, Pint, the Node tests, ESLint, Prettier and TypeScript checks passed.
+
+The new opt-in MySQL test races same-account and cross-account submissions on an isolated loopback InnoDB schema. No local MySQL listener was available for this run. Use `RUN_MYSQL_SECURITY_TESTS=1` with a dedicated database account that can create and drop schemas. MySQL contention, production timeout enforcement and resource measurements remain release checks.

@@ -15,6 +15,18 @@ return [
 
     'default' => env('QUEUE_CONNECTION', 'database'),
 
+    'image_processing' => [
+        'longest_edge' => (int) env('IMAGE_MAX_LONGEST_EDGE', 6000),
+        'shortest_edge' => (int) env('IMAGE_MAX_SHORTEST_EDGE', 4000),
+        'pixels' => (int) env('IMAGE_MAX_PIXELS', 24000000),
+        'file_kib' => (int) env('IMAGE_MAX_FILE_KIB', 25600),
+        'submission_interval' => (int) env('IMAGE_SUBMISSION_INTERVAL', 60),
+        'per_user' => (int) env('IMAGE_QUEUE_PER_USER', 3),
+        'total' => (int) env('IMAGE_QUEUE_TOTAL', 25),
+        'timeout' => (int) env('IMAGE_PROCESSING_TIMEOUT', 60),
+        'retries' => (int) env('IMAGE_PROCESSING_RETRIES', 3),
+    ],
+
     /*
     |--------------------------------------------------------------------------
     | Queue Connections
@@ -40,7 +52,7 @@ return [
             'connection' => env('DB_QUEUE_CONNECTION'),
             'table' => env('DB_QUEUE_TABLE', 'jobs'),
             'queue' => env('DB_QUEUE', 'default'),
-            'retry_after' => (int) env('DB_QUEUE_RETRY_AFTER', 90),
+            'retry_after' => max((int) env('DB_QUEUE_RETRY_AFTER', 90), (int) env('IMAGE_PROCESSING_TIMEOUT', 60) + 30),
             'after_commit' => false,
         ],
 
