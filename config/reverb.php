@@ -1,5 +1,17 @@
 <?php
 
+$applicationUrl = env('APP_URL');
+$applicationHost = is_string($applicationUrl) && filter_var($applicationUrl, FILTER_VALIDATE_URL)
+    && in_array(parse_url($applicationUrl, PHP_URL_SCHEME), ['http', 'https'], true)
+        ? parse_url($applicationUrl, PHP_URL_HOST)
+        : null;
+
+$positiveLimit = static fn (string $key, int $default): int => filter_var(
+    env($key),
+    FILTER_VALIDATE_INT,
+    ['options' => ['min_range' => 1]],
+) ?: $default;
+
 return [
 
     /*
@@ -36,7 +48,7 @@ return [
             'options' => [
                 'tls' => [],
             ],
-            'max_request_size' => env('REVERB_MAX_REQUEST_SIZE', 10_000),
+            'max_request_size' => $positiveLimit('REVERB_MAX_REQUEST_SIZE', 10_000),
             'scaling' => [
                 'enabled' => env('REVERB_SCALING_ENABLED', false),
                 'channel' => env('REVERB_SCALING_CHANNEL', 'reverb'),
@@ -82,17 +94,18 @@ return [
                     'scheme' => env('REVERB_SCHEME', 'https'),
                     'useTLS' => env('REVERB_SCHEME', 'https') === 'https',
                 ],
-                'allowed_origins' => ['*'],
+                'allowed_origins' => is_string($applicationHost) ? [strtolower($applicationHost)] : [],
                 'ping_interval' => env('REVERB_APP_PING_INTERVAL', 60),
                 'activity_timeout' => env('REVERB_APP_ACTIVITY_TIMEOUT', 30),
-                'max_connections' => env('REVERB_APP_MAX_CONNECTIONS'),
-                'max_message_size' => env('REVERB_APP_MAX_MESSAGE_SIZE', 10_000),
-                'accept_client_events_from' => env('REVERB_APP_ACCEPT_CLIENT_EVENTS_FROM', 'members'),
+                'max_connections' => $positiveLimit('REVERB_APP_MAX_CONNECTIONS', 50),
+                'max_message_size' => $positiveLimit('REVERB_APP_MAX_MESSAGE_SIZE', 10_000),
+                'max_channels_per_connection' => $positiveLimit('REVERB_APP_MAX_CHANNELS_PER_CONNECTION', 5),
+                'accept_client_events_from' => 'none',
                 'rate_limiting' => [
-                    'enabled' => env('REVERB_APP_RATE_LIMITING_ENABLED', false),
-                    'max_attempts' => env('REVERB_APP_RATE_LIMIT_MAX_ATTEMPTS', 60),
-                    'decay_seconds' => env('REVERB_APP_RATE_LIMIT_DECAY_SECONDS', 60),
-                    'terminate_on_limit' => env('REVERB_APP_RATE_LIMIT_TERMINATE', false),
+                    'enabled' => env('REVERB_APP_RATE_LIMITING_ENABLED', true),
+                    'max_attempts' => $positiveLimit('REVERB_APP_RATE_LIMIT_MAX_ATTEMPTS', 60),
+                    'decay_seconds' => $positiveLimit('REVERB_APP_RATE_LIMIT_DECAY_SECONDS', 60),
+                    'terminate_on_limit' => env('REVERB_APP_RATE_LIMIT_TERMINATE', true),
                 ],
             ],
         ],
