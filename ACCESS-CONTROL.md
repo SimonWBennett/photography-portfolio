@@ -12,6 +12,14 @@
 - **New permissions.** Run `php artisan app:provision-admin` to grant full access to every active area. The command uses an explicit numeric ID first, then `INITIAL_ADMIN_USER` (a numeric user ID), then `INITIAL_ADMIN_ID`. Refresh cached configuration after changing either setting. To include newly activated areas automatically, add `php artisan app:provision-admin --force --no-interaction` after migrations in a trusted deployment. This skips confirmation and restores all active grants, including any deliberately removed from that account. Unchanged grants produce no duplicate audit entry.
 - **Recovery.** On a trusted host run `php artisan app:provision-admin 42` with the verified account ID. Check the displayed email before confirming. This replaces its grants with full access to active areas only. It cannot change credentials or bypass 2FA. Use a different accessible, trusted account if the old administrator cannot authenticate. Restrict shell and database access, retain operator logs and keep a second manager with a tested recovery path.
 
+## Password screening
+
+Production checks new passwords against Have I Been Pwned after local validation passes. This applies to administrator provisioning, account creation, password changes and password resets. The screening request sends a five-character hash prefix over HTTPS and requests response padding. The application checks the returned range locally. Sign-in does not depend on the screening service. [Provider protocol](https://haveibeenpwned.com/API/v3#PwnedPasswords)
+
+If screening is temporarily unavailable, the credential operation stops and the user can submit it again manually. Existing credentials and sessions remain valid. A valid reset link can be reused until it expires. Laravel makes at most one screening request per submission. The connection and total request timeout both default to five seconds. Set `PASSWORD_SCREENING_TIMEOUT` to a positive integer in seconds and refresh cached configuration to change it.
+
+Production needs outbound HTTPS access to `api.pwnedpasswords.com`. When diagnosing an outage, check DNS, TLS, outbound access and the provider's status. Keep HTTP capture and raw URLs, bodies and exception details for screening and recovery requests out of infrastructure logs and traces. Use a delivery mailer in production so reset links stay out of logs.
+
 ## Account suspension
 
 Open **Users**, choose an account and select **Suspend account** or **Reactivate account**. Both operations require `users.manage`. You cannot change your own status or act on someone whose grants exceed yours in any area. Suspension preserves existing grants and invalidates signed-in sessions and pending two-factor challenges on their next request. Reactivation requires a fresh login. Neither operation changes the password or authenticator.

@@ -67,6 +67,8 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        $exceptions->dontFlash(['token']);
+
         $exceptions->respond(function (Response $response, Throwable $exception, Request $request): Response {
             if ($response->getStatusCode() === 403 && $request->routeIs('admin.*') && $request->user() instanceof User) {
                 $actor = $request->user();

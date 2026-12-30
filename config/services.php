@@ -14,6 +14,10 @@ return [
     |
     */
 
+    'pwned_passwords' => [
+        'timeout' => (int) env('PASSWORD_SCREENING_TIMEOUT', 5),
+    ],
+
     'postmark' => [
         'key' => env('POSTMARK_API_KEY'),
     ],

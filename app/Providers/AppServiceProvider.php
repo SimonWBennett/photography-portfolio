@@ -2,7 +2,11 @@
 
 namespace App\Providers;
 
+use App\Support\PwnedPasswordVerifier;
 use Carbon\CarbonImmutable;
+use Illuminate\Contracts\Validation\UncompromisedVerifier;
+use Illuminate\Http\Client\Factory;
+use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\ServiceProvider;
@@ -15,6 +19,11 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        $this->app->extend(UncompromisedVerifier::class, fn (): PwnedPasswordVerifier => new PwnedPasswordVerifier(
+            $this->app->make(Factory::class),
+            max(1, Config::integer('services.pwned_passwords.timeout')),
+        ));
+
         if (
             $this->app->isLocal() &&
             class_exists(\Laravel\Telescope\TelescopeServiceProvider::class)
