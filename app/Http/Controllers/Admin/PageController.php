@@ -41,7 +41,7 @@ class PageController extends Controller
 
     public function store(SavePageRequest $request, SavePageAction $save): RedirectResponse|PageResource
     {
-        $page = $save->handle(new Page, $request->pageData());
+        $page = $save->handle(new Page, $request->pageData(), $request->user());
 
         return $request->expectsJson()
             ? new PageResource($page)
@@ -71,7 +71,7 @@ class PageController extends Controller
 
     public function update(SavePageRequest $request, Page $page, SavePageAction $save): RedirectResponse|PageResource
     {
-        $page = $save->handle($page, $request->pageData());
+        $page = $save->handle($page, $request->pageData(), $request->user(), preservePublication: ! $request->safe()->has('published_at'));
 
         return $request->expectsJson()
             ? new PageResource($page)
@@ -80,7 +80,7 @@ class PageController extends Controller
 
     public function destroy(Request $request, Page $page, DeletePageAction $delete): RedirectResponse|Response
     {
-        $delete->handle($page);
+        $delete->handle($page, $request->user());
 
         return $request->expectsJson()
             ? response()->noContent()

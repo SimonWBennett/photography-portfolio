@@ -12,6 +12,7 @@ use App\Http\Requests\Admin\Images\SaveImageRequest;
 use App\Models\Image;
 use App\Support\ImageChannel;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -37,16 +38,16 @@ class ImageController extends Controller
         ]);
     }
 
-    public function delete(Image $image, DeleteImagesAction $deleteImagesAction): RedirectResponse
+    public function delete(Request $request, Image $image, DeleteImagesAction $deleteImagesAction): RedirectResponse
     {
-        $deleteImagesAction->deleteImage($image);
+        $deleteImagesAction->deleteImage($image, $request->user());
 
         return to_route('admin.photos.index', request()->only('page'));
     }
 
     public function deleteSelected(DeleteSelectedImagesRequest $request, DeleteImagesAction $deleteImagesAction): RedirectResponse
     {
-        $deleteImagesAction->deleteSelectedImages($request->validated('slugs'));
+        $deleteImagesAction->deleteSelectedImages($request->validated('slugs'), $request->user());
 
         return to_route('admin.photos.index', request()->only('page'));
     }

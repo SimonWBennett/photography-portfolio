@@ -36,7 +36,7 @@ class BlogPostController extends Controller
 
     public function store(SaveBlogPostRequest $request, SaveBlogPostAction $save): RedirectResponse|BlogPostResource
     {
-        $post = $save->handle(new BlogPost, $request->blogPostData());
+        $post = $save->handle(new BlogPost, $request->blogPostData(), $request->user());
 
         return $request->expectsJson()
             ? new BlogPostResource($post)
@@ -66,7 +66,7 @@ class BlogPostController extends Controller
 
     public function update(SaveBlogPostRequest $request, BlogPost $blogPost, SaveBlogPostAction $save): RedirectResponse|BlogPostResource
     {
-        $post = $save->handle($blogPost, $request->blogPostData());
+        $post = $save->handle($blogPost, $request->blogPostData(), $request->user(), preservePublication: ! $request->safe()->has('published_at'));
 
         return $request->expectsJson()
             ? new BlogPostResource($post)
@@ -75,7 +75,7 @@ class BlogPostController extends Controller
 
     public function destroy(Request $request, BlogPost $blogPost, DeleteBlogPostAction $delete): RedirectResponse|Response
     {
-        $delete->handle($blogPost);
+        $delete->handle($blogPost, $request->user());
 
         return $request->expectsJson()
             ? response()->noContent()

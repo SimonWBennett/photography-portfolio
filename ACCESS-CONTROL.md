@@ -50,6 +50,26 @@ Security changes and their audit writes share database transactions. Session sto
 
 Run `php vendor/bin/pest` including browser tests. For [row contention tests](tests/Feature/AccountConcurrencyTest.php) set `RUN_MYSQL_SECURITY_TESTS=1` for the test process and use a dedicated loopback MySQL instance with database create/drop privileges. This opt-in test creates and drops a randomly named schema, verifies InnoDB and synchronises separate worker processes. Run it on the deployed engine version and isolation settings before release. SQLite covers behaviour and rollback, without establishing production lock semantics. See the [focused ASVS review](SECURITY-REVIEW.md) for evidence and open risks.
 
+## Editorial audit and security alerts
+
+The `editorial_audits` table records committed publication, withdrawal and soft deletion of blog posts, standalone pages and photo books. It records changes involving a future publication date for posts and pages, including scheduling, rescheduling and cancellation. Scheduled content becomes public through the existing date checks. The audit trail records the scheduling decision with its actor and timestamps. Photo books use a publish toggle and have a permission-checked `DELETE /admin/photo-books/{slug}` route. Photograph deletion writes one event per affected photograph. Events from a bulk deletion share a server-generated correlation ID.
+
+For an investigation, query the table with trusted read-only database access. Filter by `target_type` and `target_id`, order by `created_at` and `id`, then look up related rows by `correlation_id`. Rows contain numeric actor and target IDs, event, success outcome, correlation ID, timestamp and applicable publication times. No application endpoint exposes the table. Direct database changes and privileged access to databases or backups are outside this application control. Retain exports only as long as operationally necessary.
+
+| Environment setting | Default | Purpose |
+| --- | --- | --- |
+| `EDITORIAL_AUDIT_RETENTION_DAYS` | `90` | Daily pruning of editorial records older than this age in batches of 1,000 |
+| `SECURITY_ALERT_EMAIL` | Empty | Mail recipient. An empty destination disables alerting |
+| `SECURITY_ALERT_DENIAL_THRESHOLD` | `10` | Recorded failed authorisation events from one actor |
+| `SECURITY_ALERT_DENIAL_WINDOW_MINUTES` | `15` | Rolling window for recorded denials |
+| `SECURITY_ALERT_SUSPENSION_THRESHOLD` | `3` | Distinct targets of successful manual or failed-login suspensions across the application |
+| `SECURITY_ALERT_SUSPENSION_WINDOW_MINUTES` | `15` | Rolling window for recorded suspensions |
+| `SECURITY_ALERT_SUPPRESSION_MINUTES` | `60` | Minimum time between delivery attempts for the same condition and scope |
+
+Use positive integers for durations and thresholds. Run the Laravel scheduler every minute and use the shared database cache across scheduler processes. Configure the mail transport and recipient, refresh cached configuration and verify delivery to a controlled mailbox with synthetic records before relying on alerts. Use `php artisan schedule:list` to verify both audit tasks are registered. Editorial pruning has its own schedule and retention setting. Authentication pruning and permission history keep their existing policies.
+
+Denial counts come from rate-limited authenticated admin 403 records. Use them as investigation signals. Complete traffic counts require infrastructure logs. Review denial records by actor and suspension records by target within the alert window before taking account action. Alerts do not automatically change access. Cache expiry or eviction can clear suppression. The scheduler logs failed delivery attempts with the condition and any scoped account ID. Failed attempts stay suppressed for the configured interval, and a later scan can alert if the condition is still present in the rolling window. Monitor those warnings and scheduler health.
+
 ## Permission format
 
 [PermissionBitmap](app/Data/PermissionBitmap.php) holds immutable two-bit fields. A single bounded value fits the existing account lifecycle and avoids a role graph for a small fixed set of independent capabilities. The trade-offs are a permanent allocation registry, a capacity limit, awkward SQL reporting and whole-set updates. Relational grants are easier to query by permission and better suited to arbitrary per-object grants. Ownership checks belong in resource policies.

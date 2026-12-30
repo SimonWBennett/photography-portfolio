@@ -116,6 +116,10 @@ Route::put('photo-books/{photoBook:slug}', [PhotoBookController::class, 'update'
     ->can('photo-books.manage')
     ->name('photo-books.update');
 
+Route::delete('photo-books/{photoBook:slug}', [PhotoBookController::class, 'destroy'])
+    ->can('photo-books.manage')
+    ->name('photo-books.destroy');
+
 $menu(
     Route::get('blog-posts', [BlogPostController::class, 'index'])
         ->name('blog-posts.index'),

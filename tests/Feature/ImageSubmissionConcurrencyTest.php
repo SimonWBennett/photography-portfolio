@@ -53,6 +53,7 @@ it('serialises same-user rate limits and cross-user capacity on a dedicated MySQ
     expect($mysql['host'])->toBeIn(['127.0.0.1', 'localhost', '::1']);
     $schema = 'image_test_'.bin2hex(random_bytes(10));
     $original = DB::getDefaultConnection();
+    $originalTelescopeConnection = config('telescope.storage.database.connection');
     config([
         'database.connections.image_race_server' => [...$mysql, 'database' => '', 'url' => null],
         'database.connections.image_race' => [...$mysql, 'database' => $schema, 'url' => null],
@@ -61,6 +62,7 @@ it('serialises same-user rate limits and cross-user capacity on a dedicated MySQ
     $server->statement('CREATE DATABASE '.$schema);
     try {
         DB::setDefaultConnection('image_race');
+        config(['telescope.storage.database.connection' => 'image_race']);
         $this->artisan('migrate', ['--database' => 'image_race', '--force' => true])->assertSuccessful();
         DB::statement('CREATE TABLE image_race_barrier (batch CHAR(16)) ENGINE=InnoDB');
         foreach (['image_submission_lock', 'image_submission_times', 'jobs'] as $table) {
@@ -80,6 +82,7 @@ it('serialises same-user rate limits and cross-user capacity on a dedicated MySQ
         $this->assertDatabaseCount('media', 2);
     } finally {
         DB::setDefaultConnection($original);
+        config(['telescope.storage.database.connection' => $originalTelescopeConnection]);
         DB::purge('image_race');
         $server->statement('DROP DATABASE '.$schema);
         Storage::build(['driver' => 'local', 'root' => storage_path('framework/testing/disks')])->deleteDirectory($schema);
