@@ -1,6 +1,7 @@
 import { Head, Link, router } from '@inertiajs/react';
 import { useEcho } from '@laravel/echo-react';
 import { useEffect, useState } from 'react';
+import { toast } from 'sonner';
 import ConfirmDeleteButton from '@/components/confirm-delete-button';
 import ImagePagination from '@/components/image-pagination';
 import type { ImagePage, ImageOption } from '@/components/image-pagination';
@@ -64,6 +65,11 @@ export default function Index({
             preserveScroll: true,
             onStart: () => setIsDeletingSelected(true),
             onSuccess: () => setSelectedPhotoSlugs([]),
+            onError: (errors) =>
+                toast.error(
+                    errors.slugs ??
+                        'Could not delete the selected photographs.',
+                ),
             onFinish: () => setIsDeletingSelected(false),
         });
     }

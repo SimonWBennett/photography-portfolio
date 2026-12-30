@@ -70,6 +70,17 @@ it('shows the selected cover and the remaining attached photographs to guests', 
             ->where('images.1.slug', $last->slug)
             ->missing('images.0.id'));
 
+    config(['collection-limits.public_page_size' => 1]);
+    $hydrated = [];
+    Image::retrieved(function (Image $image) use (&$hydrated) {
+        $hydrated[] = $image->slug;
+    });
+    $this->get('/photo-book/coast-and-country?page=last&per_page=999')->assertInertia(fn (Assert $page) => $page
+        ->where('pagination.current_page', 2)->where('pagination.total', 2)->has('images', 1)
+        ->where('images.0.slug', $last->slug)->where('cover.slug', $cover->slug));
+    expect($hydrated)->toBe([$cover->slug, $last->slug]);
+    config(['collection-limits.public_page_size' => 24]);
+
     $firstMedia->markAsConversionGenerated('large');
     $firstMedia->markAsConversionGenerated('small');
     $this->get('https://portfolio.test/photo-book/coast-and-country')->assertInertia(fn (Assert $page) => $page

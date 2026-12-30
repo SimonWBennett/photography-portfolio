@@ -3,6 +3,7 @@
 use App\Models\Image;
 use App\Models\PhotoBook;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 
 it('keeps selected photos while paging through the library', function () {
@@ -54,6 +55,28 @@ it('keeps focus on the gallery opener and browses large conversions', function (
         ->keys('[aria-label="Next photo"]', 'ArrowRight')->assertAttribute('[role="dialog"] img', 'alt', 'Sunset')
         ->keys('[aria-label="Previous photo"]', 'ArrowLeft')->assertAttribute('[role="dialog"] img', 'alt', 'Sunrise')
         ->keys('[aria-label="Previous photo"]', 'Escape')->assertFocused($opener);
+});
+
+it('keeps the cover and lightbox available when paging through a public gallery', function () {
+    config(['collection-limits.public_page_size' => 1]);
+    Storage::fake('photographs');
+    Queue::fake();
+    $book = PhotoBook::create(['title' => 'Views', 'description' => 'Cliffs', 'slug' => 'views', 'published' => true]);
+    foreach (['Sunrise', 'Midday', 'Sunset'] as $title) {
+        $image = Image::create(['title' => $title, 'filename' => $title.'.jpg', 'caption' => $title.' caption']);
+        $image->addMedia(UploadedFile::fake()->image($image->filename))->toMediaCollection('images', 'photographs');
+        $book->images()->attach($image);
+    }
+    $book->update(['cover_image_id' => $image->id]);
+
+    visit('/photo-book/views')->assertVisible('[aria-label="View photo: Sunrise"]')
+        ->assertVisible('[aria-label="View photo: Sunset"]')->click('Next')
+        ->assertSee('Page 2 of 2')->assertNotPresent('[aria-label="View photo: Sunrise"]')
+        ->assertVisible('[aria-label="View photo: Sunset"]')->click('[aria-label="View photo: Midday"]')
+        ->assertAttribute('[role="dialog"] img', 'alt', 'Midday')
+        ->keys('[aria-label="Next photo"]', 'ArrowRight')->assertAttribute('[role="dialog"] img', 'alt', 'Sunset')
+        ->keys('[aria-label="Previous photo"]', 'Escape')->assertFocused('[aria-label="View photo: Midday"]')
+        ->assertNoJavaScriptErrors();
 });
 
 it('allows keeping or discarding unsaved photo edits', function () {

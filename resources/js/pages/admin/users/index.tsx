@@ -1,9 +1,17 @@
 import { Head, Link } from '@inertiajs/react';
+import { CollectionPagination } from '@/components/image-pagination';
+import type { PaginationMeta } from '@/components/image-pagination';
 import { Button } from '@/components/ui/button';
 import { useCan } from '@/hooks/use-can';
 import { create, show } from '@/routes/admin/users';
 import type { AdminUser } from '@/types/auth';
-export default function Users({ users }: { users: AdminUser[] }) {
+export default function Users({
+    users,
+    pagination,
+}: {
+    users: AdminUser[];
+    pagination: PaginationMeta;
+}) {
     const manage = useCan('users.manage');
 
     return (
@@ -37,6 +45,11 @@ export default function Users({ users }: { users: AdminUser[] }) {
                     </li>
                 ))}
             </ul>
+            <CollectionPagination
+                meta={pagination}
+                label="User pages"
+                items="users"
+            />
         </section>
     );
 }

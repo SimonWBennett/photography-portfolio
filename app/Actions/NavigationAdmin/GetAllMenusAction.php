@@ -7,9 +7,11 @@ use App\Models\MenuItem;
 class GetAllMenusAction
 {
     /** @return array<string, array<array-key, array<string, MenuItem>>> */
-    public function handle(): array
+    public function handle(bool $includePages = false): array
     {
-        $menuItems = MenuItem::query()->orderBy('position')->orderBy('id')->get();
+        $menuItems = MenuItem::query()
+            ->when($includePages, fn ($query) => $query->with('page:id,title,slug,published_at'))
+            ->orderBy('position')->orderBy('id')->get();
 
         $menus = [];
 

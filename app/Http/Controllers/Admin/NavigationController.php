@@ -24,19 +24,29 @@ class NavigationController extends Controller
 {
     public function index(Request $request, GetAllMenusAction $getAllMenus, GetPagesAction $getPages): Response
     {
+        $canReadPages = $request->user()->can('pages.read');
+
+        return Inertia::render('admin/navigation/index', [
+            'menuLocations' => MenuLocation::cases(),
+            'menus' => fn () => $this->menus($getAllMenus, $canReadPages),
+            'pageOptions' => fn () => $canReadPages
+                ? $getPages->options($request->string('page_search', strict: true)->trim()->limit(255, '')->toString())->resolve()
+                : [],
+        ]);
+    }
+
+    /** @return array<string, array<array-key, array<array-key, mixed>>> */
+    private function menus(GetAllMenusAction $getAllMenus, bool $canReadPages): array
+    {
         $menus = [];
 
-        foreach ($getAllMenus->handle() as $location => $groups) {
+        foreach ($getAllMenus->handle($canReadPages) as $location => $groups) {
             foreach ($groups as $name => $items) {
                 $menus[$location][$name] = MenuItemResource::collection($items)->resolve();
             }
         }
 
-        return Inertia::render('admin/navigation/index', [
-            'menuLocations' => MenuLocation::cases(),
-            'menus' => $menus,
-            'pageOptions' => $request->user()->can('pages.read') ? $getPages->options()->resolve() : [],
-        ]);
+        return $menus;
     }
 
     public function create(CreateMenuItemRequest $request, CreateMenuItemAction $createMenuItem): RedirectResponse

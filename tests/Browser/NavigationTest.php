@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\MenuItem;
+use App\Models\Page;
 use Illuminate\Validation\ValidationException;
 
 beforeEach(function () {
@@ -83,4 +84,23 @@ it('retains a menu and its children when deletion is rejected', function () {
 
     $this->assertModelExists($this->first);
     $this->assertDatabaseHas('menu_items', ['text' => 'Charlie', 'parent_id' => $this->first->id]);
+});
+
+it('keeps the page link selected when the selector results change', function () {
+    config(['collection-limits.navigation_options' => 1]);
+    $matching = Page::factory()->create(['title' => 'Alternate page']);
+    $linked = Page::factory()->create(['title' => 'Current linked page']);
+    $this->first->update(['href' => null, 'page_id' => $linked->id]);
+    $row = 'tr:has([aria-label="Reorder Alpha"])';
+    $select = $row.' select[aria-label="Link target"]';
+
+    visit('/admin/navigation')->click($row.' button:text-is("Edit")')
+        ->assertValue($select, (string) $linked->id)
+        ->select($select, (string) $matching->id)
+        ->type('[aria-label="Search page link targets"]', 'Current linked')
+        ->assertPresent($select.' option[value="'.$linked->id.'"]')
+        ->assertValue($select, (string) $matching->id)
+        ->click($row.' button:text-is("Save")')->assertSee('/'.$matching->slug)
+        ->assertNoJavaScriptErrors();
+    expect($this->first->fresh()->page_id)->toBe($matching->id);
 });

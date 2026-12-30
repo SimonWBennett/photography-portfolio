@@ -3,13 +3,17 @@
 namespace App\Actions\Users;
 
 use App\Models\User;
-use Illuminate\Database\Eloquent\Collection;
+use App\Support\CollectionLimits;
+use App\Support\CollectionPagination;
+use Illuminate\Pagination\LengthAwarePaginator;
 
 class GetUsersAction
 {
-    /** @return Collection<int,User> */
-    public function handle(): Collection
+    /** @return LengthAwarePaginator<int, User> */
+    public function handle(): LengthAwarePaginator
     {
-        return User::query()->orderBy('name')->orderBy('id')->get(['id', 'name', 'email', 'email_verified_at', 'created_at', 'updated_at', 'permissions', 'suspended']);
+        $query = User::query()->orderBy('name')->orderBy('id')->select(['id', 'name', 'email', 'email_verified_at', 'created_at', 'updated_at', 'permissions', 'suspended']);
+
+        return CollectionPagination::paginate($query, CollectionLimits::get('admin_page_size', 25));
     }
 }

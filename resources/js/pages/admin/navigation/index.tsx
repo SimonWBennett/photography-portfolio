@@ -1,5 +1,5 @@
 import { Head, router } from '@inertiajs/react';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { FC } from 'react';
 import { toast } from 'sonner';
 import { MenuGroup } from '@/components/navigation/menu-group';
@@ -8,6 +8,7 @@ import {
     TargetLabel,
 } from '@/components/navigation/menu-item-form';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { useCan } from '@/hooks/use-can';
 import { useMenuReordering } from '@/hooks/use-menu-reordering';
 import type { MenuLocation, NavigationMenuItem } from '@/lib/menu-order';
@@ -22,11 +23,36 @@ type NavigationProps = {
 
 const Navigation: FC<NavigationProps> = ({ menuLocations, menus }) => {
     const manage = useCan('navigation.manage');
+    const canReadPages = useCan('pages.read');
+    const [pageSearch, setPageSearch] = useState('');
     const nextDraftId = useRef(0);
     const [drafts, setDrafts] = useState<Record<string, number[]>>({});
     const [openParentId, setOpenParentId] = useState<number | null>(null);
     const [saving, setSaving] = useState(false);
     const ordering = useMenuReordering(saving, setSaving);
+
+    useEffect(() => {
+        if (!manage || !canReadPages) {
+            return;
+        }
+
+        let cancel: (() => void) | undefined;
+        const timer = window.setTimeout(() => {
+            router.reload({
+                only: ['pageOptions'],
+                data: { page_search: pageSearch },
+                preserveUrl: true,
+                onCancelToken: (token) => {
+                    cancel = () => token.cancel();
+                },
+            });
+        }, 300);
+
+        return () => {
+            window.clearTimeout(timer);
+            cancel?.();
+        };
+    }, [manage, canReadPages, pageSearch]);
 
     if (!manage) {
         return (
@@ -159,6 +185,17 @@ const Navigation: FC<NavigationProps> = ({ menuLocations, menus }) => {
             <Head title="Navigation" />
             <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
                 <h1 className="text-2xl font-semibold">Navigation</h1>
+                {canReadPages && (
+                    <Input
+                        className="max-w-xs"
+                        type="search"
+                        aria-label="Search page link targets"
+                        placeholder="Search page link targets"
+                        maxLength={255}
+                        value={pageSearch}
+                        onChange={(event) => setPageSearch(event.target.value)}
+                    />
+                )}
             </div>
 
             <div className="space-y-6">
