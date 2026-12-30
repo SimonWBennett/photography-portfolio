@@ -41,9 +41,9 @@ trait ReferencesImages
         $this->images()->sync(array_unique($references->imageIds));
     }
 
-    public function saveEditorialContent(): void
+    public function saveEditorialContent(): bool
     {
-        DB::transaction(function (): void {
+        return DB::transaction(function (): bool {
             $check = $this->isDirty('body') && Gate::denies('images.read');
             $previous = [];
             if ($check && $this->exists) {
@@ -51,11 +51,15 @@ trait ReferencesImages
                 $previous = $this->images()->allRelatedIds()->all();
             }
 
-            $this->save();
+            if (! $this->save()) {
+                return false;
+            }
 
             if ($check && array_diff($this->images()->allRelatedIds()->all(), $previous)) {
                 Gate::authorize('images.read');
             }
+
+            return true;
         });
     }
 }

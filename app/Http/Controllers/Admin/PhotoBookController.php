@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Actions\DeleteEditorialResourceAction;
 use App\Actions\Images\GetImagesAction;
 use App\Actions\PhotoBooks\GetPhotoBookAction;
 use App\Actions\PhotoBooks\GetPhotoBooksAction;
@@ -13,6 +14,7 @@ use App\Http\Requests\Admin\PhotoBooks\UpdatePhotoBookRequest;
 use App\Models\PhotoBook;
 use App\Support\TitleSlug;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -45,7 +47,7 @@ class PhotoBookController extends Controller
 
     public function store(CreatePhotoBookRequest $request, SavePhotoBookAction $savePhotoBook): RedirectResponse
     {
-        $savePhotoBook->handle($request->photoBookData());
+        $savePhotoBook->handle($request->photoBookData(), $request->user());
 
         return to_route('admin.photo-books.index');
     }
@@ -61,9 +63,16 @@ class PhotoBookController extends Controller
         ]);
     }
 
+    public function destroy(Request $request, PhotoBook $photoBook, DeleteEditorialResourceAction $delete): RedirectResponse
+    {
+        $delete->handle($request->user(), $photoBook);
+
+        return to_route('admin.photo-books.index');
+    }
+
     public function update(UpdatePhotoBookRequest $request, PhotoBook $photoBook, UpdatePhotoBookAction $updatePhotoBook): RedirectResponse
     {
-        $updatePhotoBook->handle($photoBook, $request->photoBookData(), $request->user()->can('images.read'));
+        $updatePhotoBook->handle($photoBook, $request->photoBookData(), $request->user()->can('images.read'), $request->user());
 
         return to_route('admin.photo-books.index');
     }
