@@ -3,9 +3,11 @@
 namespace App\Http\Requests\Admin\PhotoBooks;
 
 use App\Models\PhotoBook;
+use App\Support\CollectionLimits;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Validation\Validator;
 
 abstract class PhotoBookRequest extends FormRequest
@@ -20,7 +22,13 @@ abstract class PhotoBookRequest extends FormRequest
             return $this->input('image_slugs') === [] && $this->input('cover_image_slug') === null;
         }
 
-        $selected = $book->images()->pluck('images.slug', 'images.id')->all();
+        $limit = CollectionLimits::get('photo_book_images', 250);
+        $slugs = $this->input('image_slugs');
+        if (is_array($slugs) && count($slugs) > $limit) {
+            throw ValidationException::withMessages(['image_slugs' => __('validation.max.array', ['attribute' => 'image slugs', 'max' => $limit])]);
+        }
+
+        $selected = $book->images()->limit($limit + 1)->pluck('images.slug', 'images.id')->all();
 
         return $this->input('image_slugs') === array_values($selected)
             && $this->input('cover_image_slug') === ($selected[$book->cover_image_id] ?? null);
@@ -43,11 +51,22 @@ abstract class PhotoBookRequest extends FormRequest
     /** @return array<string, ValidationRule|array<mixed>|string> */
     public function rules(): array
     {
-        return [
+        $limit = CollectionLimits::get('photo_book_images', 250);
+        $slugs = $this->input('image_slugs');
+        $rules = [
             'title' => ['required', 'string', 'max:255'],
             'description' => ['required', 'string'],
             'published' => ['sometimes', 'required', 'boolean'],
-            'image_slugs' => ['present', 'array', 'list'],
+            'image_slugs' => ['present', 'array', 'list', 'max:'.$limit],
+            'cover_image_slug' => ['nullable', 'string', 'max:255'],
+        ];
+
+        if (! is_array($slugs) || count($slugs) > $limit) {
+            return $rules;
+        }
+
+        return [
+            ...$rules,
             'image_slugs.*' => [
                 'bail',
                 'required',
@@ -56,7 +75,6 @@ abstract class PhotoBookRequest extends FormRequest
                 'distinct:strict',
                 Rule::exists('images', 'slug')->withoutTrashed(),
             ],
-            'cover_image_slug' => ['nullable', 'string', 'max:255'],
         ];
     }
 

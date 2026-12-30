@@ -13,6 +13,7 @@ use App\Http\Requests\Admin\StoreUserRequest;
 use App\Http\Requests\Admin\UpdateUserRequest;
 use App\Http\Resources\AdminUserResource;
 use App\Models\User;
+use App\Support\CollectionPagination;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -24,9 +25,13 @@ class UserController extends Controller
 {
     public function index(Request $request, GetUsersAction $list): Response|AnonymousResourceCollection
     {
-        $users = AdminUserResource::collection($list->handle());
+        $page = $list->handle();
+        $users = AdminUserResource::collection($page);
 
-        return $request->expectsJson() ? $users : Inertia::render('admin/users/index', ['users' => $users->resolve($request)]);
+        return $request->expectsJson() ? $users : Inertia::render('admin/users/index', [
+            'users' => $users->resolve($request),
+            'pagination' => CollectionPagination::metadata($page),
+        ]);
     }
 
     public function show(Request $request, User $user): Response|AdminUserResource

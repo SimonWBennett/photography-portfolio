@@ -1,6 +1,8 @@
 import { Head } from '@inertiajs/react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useRef, useState } from 'react';
+import type { PaginationMeta } from '@/components/image-pagination';
+import { CollectionPagination } from '@/components/image-pagination';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 
 type Photo = {
@@ -85,11 +87,13 @@ export default function Show({
     description,
     cover,
     images,
+    pagination,
 }: {
     title: string;
     description: string;
     cover: Photo | null;
     images: Photo[];
+    pagination: PaginationMeta;
 }) {
     const photos = cover ? [cover, ...images] : images;
     const [selectedSlug, setSelectedSlug] = useState<string | null>(null);
@@ -147,6 +151,12 @@ export default function Show({
                     ))}
                 </div>
             )}
+
+            <CollectionPagination
+                meta={pagination}
+                label="Gallery pages"
+                items="photos"
+            />
 
             <Dialog
                 open={Boolean(selectedPhoto)}

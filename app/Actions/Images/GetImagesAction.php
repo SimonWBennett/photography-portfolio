@@ -6,6 +6,7 @@ use App\Http\Resources\ImageEditResource;
 use App\Http\Resources\ImageOptionResource;
 use App\Http\Resources\ImageResource;
 use App\Models\Image;
+use App\Support\CollectionPagination;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
 final class GetImagesAction
@@ -29,11 +30,7 @@ final class GetImagesAction
             $query->addSelect(['status', 'caption']);
         }
 
-        $total = $query->count();
-        $last = max(1, (int) ceil($total / self::PAGE_SIZE));
-        $page = request()->query('page');
-        $number = $page === 'last' ? $last : min($last, max(1, (int) filter_var($page, FILTER_VALIDATE_INT)));
-        $images = $query->with('media')->paginate(self::PAGE_SIZE, page: $number, total: $total)->withQueryString();
+        $images = CollectionPagination::paginate($query->with('media'), self::PAGE_SIZE);
 
         return $selector ? ImageOptionResource::collection($images) : ImageResource::collection($images);
     }

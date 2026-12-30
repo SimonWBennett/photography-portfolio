@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\UpdatePermissionsRequest;
 use App\Http\Resources\PermissionResource;
 use App\Models\User;
+use App\Support\CollectionPagination;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -18,9 +19,13 @@ class PermissionController extends Controller
 {
     public function index(Request $request, GetUsersAction $list): Response|AnonymousResourceCollection
     {
-        $users = PermissionResource::collection($list->handle());
+        $page = $list->handle();
+        $users = PermissionResource::collection($page);
 
-        return $request->expectsJson() ? $users : Inertia::render('admin/permissions/index', ['accounts' => $users->resolve($request)]);
+        return $request->expectsJson() ? $users : Inertia::render('admin/permissions/index', [
+            'accounts' => $users->resolve($request),
+            'pagination' => CollectionPagination::metadata($page),
+        ]);
     }
 
     public function show(Request $request, User $user): Response|PermissionResource

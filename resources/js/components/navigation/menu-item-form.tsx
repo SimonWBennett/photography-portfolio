@@ -5,7 +5,12 @@ import ConfirmDeleteButton from '@/components/confirm-delete-button';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
-import type { MenuLocation, NavigationMenuItem } from '@/lib/menu-order';
+import { useCan } from '@/hooks/use-can';
+import type {
+    MenuLocation,
+    NavigationMenuItem,
+    PageOption,
+} from '@/lib/menu-order';
 import { cn } from '@/lib/utils';
 import { create, update, updateStatus } from '@/routes/admin/navigation';
 import { show } from '@/routes/pages';
@@ -90,6 +95,7 @@ export function MenuItemCells({
                                     : errors.text
                             }
                             pageId={data.page_id}
+                            initialPage={item.page}
                             onPageChange={(page_id) =>
                                 setData({ ...data, page_id, href: '' })
                             }
@@ -290,6 +296,7 @@ export function DraftMenuItemRow({
 function MenuField({
     field,
     pageId,
+    initialPage = null,
     onPageChange,
     value,
     error,
@@ -298,6 +305,7 @@ function MenuField({
 }: {
     field: 'text' | 'href';
     pageId: string;
+    initialPage?: PageOption | null;
     onPageChange: (id: string) => void;
     value: string;
     error?: string;
@@ -305,23 +313,43 @@ function MenuField({
     formId?: string;
 }) {
     const { pageOptions } = usePage<{ pageOptions: PageOption[] }>().props;
+    const canReadPages = useCan('pages.read');
+    const [selectedPage, setSelectedPage] = useState(initialPage);
     const label = field === 'text' ? 'Text' : 'Href';
 
     return (
         <>
-            {field === 'href' && (pageOptions.length > 0 || pageId) && (
+            {field === 'href' && (canReadPages || pageId) && (
                 <select
                     className="mb-1 h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
                     aria-label="Link target"
                     form={formId}
                     value={pageId}
-                    onChange={(event) => onPageChange(event.target.value)}
+                    onChange={(event) => {
+                        const id = event.target.value;
+                        setSelectedPage(
+                            pageOptions.find(
+                                (page) => String(page.id) === id,
+                            ) ?? null,
+                        );
+                        onPageChange(id);
+                    }}
                 >
                     <option value="">Manual path</option>
                     {pageId &&
                         !pageOptions.some(
                             (page) => String(page.id) === pageId,
-                        ) && <option value={pageId}>Unavailable page</option>}
+                        ) && (
+                            <option value={pageId}>
+                                {selectedPage &&
+                                String(selectedPage.id) === pageId
+                                    ? selectedPage.title +
+                                      ' (' +
+                                      selectedPage.status +
+                                      ')'
+                                    : 'Unavailable page'}
+                            </option>
+                        )}
                     {pageOptions.map((page) => (
                         <option key={page.id} value={page.id}>
                             {page.title} ({page.status})
@@ -351,21 +379,12 @@ function MenuField({
     );
 }
 
-type PageOption = {
-    id: number;
-    slug: string;
-    title: string;
-    status: 'Draft' | 'Scheduled' | 'Published';
-};
-
 export function TargetLabel({ item }: { item: NavigationMenuItem }) {
-    const { pageOptions } = usePage<{ pageOptions: PageOption[] }>().props;
-
     if (item.page_id === null) {
         return item.href;
     }
 
-    const page = pageOptions.find((option) => option.id === item.page_id);
+    const page = item.page;
 
     return page ? (
         <>

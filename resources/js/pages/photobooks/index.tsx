@@ -1,4 +1,6 @@
 import { Head, Link } from '@inertiajs/react';
+import { CollectionPagination } from '@/components/image-pagination';
+import type { PaginationMeta } from '@/components/image-pagination';
 import { show } from '@/routes/photo-books';
 
 type PhotoBook = {
@@ -10,7 +12,13 @@ type PhotoBook = {
     cover_alt: string | null;
 };
 
-export default function Index({ photoBooks }: { photoBooks: PhotoBook[] }) {
+export default function Index({
+    photoBooks,
+    pagination,
+}: {
+    photoBooks: PhotoBook[];
+    pagination: PaginationMeta;
+}) {
     return (
         <section className="px-6 py-10 sm:py-16">
             <Head title="Photo Books" />
@@ -60,6 +68,11 @@ export default function Index({ photoBooks }: { photoBooks: PhotoBook[] }) {
                     ))}
                 </ul>
             )}
+            <CollectionPagination
+                meta={pagination}
+                label="Photo book pages"
+                items="photo books"
+            />
         </section>
     );
 }

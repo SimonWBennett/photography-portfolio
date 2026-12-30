@@ -2,9 +2,17 @@ import type { MainMenuItem } from '@/types/site';
 
 export type MenuLocation = 'header' | 'footer';
 
+export type PageOption = {
+    id: number;
+    slug: string;
+    title: string;
+    status: 'Draft' | 'Scheduled' | 'Published';
+};
+
 export type NavigationMenuItem = Omit<MainMenuItem, 'href'> & {
     href: string | null;
     page_id: number | null;
+    page: PageOption | null;
     parent_id: number;
     position: number;
     is_active: boolean;

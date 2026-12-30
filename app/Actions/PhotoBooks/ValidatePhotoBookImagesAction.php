@@ -4,6 +4,7 @@ namespace App\Actions\PhotoBooks;
 
 use App\Data\PhotoBookImageSelection;
 use App\Models\Image;
+use App\Support\CollectionLimits;
 use Illuminate\Validation\ValidationException;
 
 class ValidatePhotoBookImagesAction
@@ -13,6 +14,11 @@ class ValidatePhotoBookImagesAction
      */
     public function handle(array $imageSlugs, mixed $coverImageSlug): PhotoBookImageSelection
     {
+        $limit = CollectionLimits::get('photo_book_images', 250);
+        if (count($imageSlugs) > $limit) {
+            throw ValidationException::withMessages(['image_slugs' => __('validation.max.array', ['attribute' => 'image slugs', 'max' => $limit])]);
+        }
+
         $slugs = array_filter($imageSlugs, is_string(...));
 
         if (! array_is_list($imageSlugs) || count(array_unique($slugs)) !== count($imageSlugs)) {
