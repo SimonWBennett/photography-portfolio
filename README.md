@@ -30,7 +30,7 @@ For a fresh installation, start with PHP 8.5, Composer 2 and Node.js 26. Follow 
 | [Security and release checks](RELEASE.md) | Browser policies, proxy configuration and deployment checks |
 | [Testing and code quality](TESTING.md) | Pest, Playwright, Node tests, static analysis and continuous integration |
 
-For security findings and open risks, see the [application audit](OWASP.md) and [authentication and authorisation review](SECURITY-REVIEW.md).
+For account security findings and open risks, see the [authentication and authorisation review](SECURITY-REVIEW.md).
 
 ## Licence
 

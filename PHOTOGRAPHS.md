@@ -8,7 +8,7 @@ For an existing library, read the [offline upgrade procedure](#upgrading-an-exis
 
 JPEG uploads and replacements are limited to 25 MiB and 24 million pixels. The longest edge can be up to 6,000 pixels and the shortest up to 4,000 pixels, in either orientation. Each account can submit one accepted upload or replacement per minute. Metadata edits do not use that allowance.
 
-The default database queue holds up to three unfinished submissions per account and 25 in total, including active attempts and retries. A submission retains its slot until the worker completes, fails or discards its job. See the [SEC-002 remediation record](OWASP.md#sec-002-remediation) for configuration and deployment requirements.
+The default database queue holds up to three unfinished submissions per account and 25 in total, including active attempts and retries. A submission retains its slot until the worker completes, fails or discards its job. See the [queue configuration](config/queue.php) for environment settings.
 
 ## Replacing a photograph without losing the original
 
